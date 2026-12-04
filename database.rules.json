@@ -6,6 +6,8 @@
     "config": {
       "chavePix": { ".validate": "newData.isString() && newData.val().length <= 100" },
       "adminJogadorId": { ".validate": "newData.isString()" },
+      "nomePix": { ".validate": "newData.isString() && newData.val().length <= 25" },
+      "cidadePix": { ".validate": "newData.isString() && newData.val().length <= 15" },
       "$outro": { ".validate": false }
     },
 

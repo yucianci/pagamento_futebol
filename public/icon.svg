@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#15803d"/>
+  <circle cx="256" cy="256" r="150" fill="#fff"/>
+  <polygon points="256,196 313,237 291,304 221,304 199,237" fill="#0f1a14"/>
+  <g fill="#0f1a14">
+    <path d="M256 106 l38 22 -10 38 -56 0 -10 -38 z"/>
+    <path d="M396 208 l-6 44 -38 10 -22 -46 26 -30 z"/>
+    <path d="M356 378 l-42 10 -22 -34 30 -46 40 6 z"/>
+    <path d="M156 378 l-6 -58 40 -6 30 46 -22 34 z"/>
+    <path d="M116 208 l40 -22 26 30 -22 46 -38 -10 z"/>
+  </g>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#0f1a14" stroke-width="10"/>
+</svg>

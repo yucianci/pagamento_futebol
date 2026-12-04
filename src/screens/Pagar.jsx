@@ -10,6 +10,8 @@ import {
   emAberto,
   rotuloItem,
   soma,
+  pixCopiaECola,
+  temPixCompleto,
 } from '../data'
 
 /** Tela principal do jogador: quanto devo, chave PIX e "Já paguei". */
@@ -37,8 +39,6 @@ export default function Pagar({ db, eu, diaFoco, avisar, verJogo }) {
 
   return (
     <div className={itens.length ? 'tela com-cta' : 'tela'}>
-      <p className="ola">Oi, {eu.nome.split(' ')[0]} 👋</p>
-
       {itens.length > 0 ? (
         <>
           <section className="card saldo">
@@ -47,23 +47,7 @@ export default function Pagar({ db, eu, diaFoco, avisar, verJogo }) {
             <Checklist itens={itens} desmarcados={desmarcados} setDesmarcados={setDesmarcados} />
           </section>
 
-          {chavePix && (
-            <section className="card pix">
-              <div className="cresce">
-                <span className="rotulo">Chave PIX</span>
-                <b className="quebra">{chavePix}</b>
-              </div>
-              <BotaoCopiar texto={chavePix} />
-            </section>
-          )}
-
-          <ol className="passos">
-            <li>Copie a chave PIX</li>
-            <li>Pague {brl(total)} no app do seu banco</li>
-            <li>
-              Volte e toque em <b>Já paguei</b>
-            </li>
-          </ol>
+          {chavePix && <ComoPagar config={db.config} />}
         </>
       ) : esperando.length > 0 ? (
         <section className="card heroi">
@@ -113,11 +97,19 @@ export default function Pagar({ db, eu, diaFoco, avisar, verJogo }) {
       </div>
 
       {itens.length > 0 && (
+        // as duas ações na zona do polegar: 1) copiar o Pix  2) avisar que pagou
         <div className="barra-cta">
+          {chavePix && (
+            <BotaoCopiar
+              texto={codigoPix(db.config, total)}
+              rotulo={temPixCompleto(db.config) ? 'Copiar Pix' : 'Copiar chave'}
+              className="btn suave grande"
+            />
+          )}
           <BotaoConfirmar
-            className="btn grande largo"
+            className="btn grande cresce"
             disabled={!selecionados.length}
-            confirmar={`Confirmar envio de ${brl(total)}?`}
+            confirmar={`Confirmar ${brl(total)}?`}
             onConfirmar={pagar}
           >
             Já paguei {brl(total)}
@@ -127,6 +119,47 @@ export default function Pagar({ db, eu, diaFoco, avisar, verJogo }) {
 
       {outro && <PagarPorOutro db={db} eu={eu} diaFoco={diaFoco || ultimo} avisar={avisar} onFechar={fecharOutro} />}
     </div>
+  )
+}
+
+/** Pix copia e cola com o valor (se o admin configurou nome e cidade); senão, só a chave. */
+function codigoPix(config, total) {
+  if (!temPixCompleto(config) || !(total > 0)) return config.chavePix
+  return pixCopiaECola({ chave: config.chavePix, nome: config.nomePix, cidade: config.cidadePix, valor: total })
+}
+
+/** Instruções curtas; os botões ficam na barra de baixo. */
+function ComoPagar({ config }) {
+  const completo = temPixCompleto(config)
+  return (
+    <section className="card pix">
+      <ol className="passos">
+        {completo ? (
+          <>
+            <li>
+              Toque em <b>Copiar Pix</b>
+            </li>
+            <li>
+              No app do banco: <b>Pix › Pix copia e cola</b>. O valor já vai preenchido
+            </li>
+          </>
+        ) : (
+          <>
+            <li>
+              Toque em <b>Copiar chave</b>
+            </li>
+            <li>Faça o Pix no app do banco com o valor acima</li>
+          </>
+        )}
+        <li>
+          Volte e toque em <b>Já paguei</b>
+        </li>
+      </ol>
+      <div className="linha pequeno chave">
+        <span className="muted quebra">Chave Pix: {config.chavePix}</span>
+        {completo && <BotaoCopiar texto={config.chavePix} rotulo="Copiar chave" className="link" />}
+      </div>
+    </section>
   )
 }
 
@@ -204,7 +237,7 @@ function PagarPorOutro({ db, eu, diaFoco, avisar, onFechar }) {
           <BotaoConfirmar
             className="btn grande largo"
             disabled={!selecionados.length}
-            confirmar={`Confirmar envio de ${brl(total)}?`}
+            confirmar={`Confirmar ${brl(total)}?`}
             onConfirmar={pagar}
           >
             Já paguei {brl(total)}

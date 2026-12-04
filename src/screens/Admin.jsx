@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Avatar, BotaoConfirmar, BotaoCopiar, BuscaJogadores, Status, Vazio } from '../components'
+import { useVoltar } from '../useVoltar'
 import { atualizar, criarJogador, entrarAdmin, ouvirAuth, sairAdmin } from '../firebase'
 import {
   brl,
@@ -34,7 +35,7 @@ const ABAS = [
 
 const lerValor = (v) => Number(String(v).replace(',', '.'))
 
-export default function Admin({ db, avisar, setEu }) {
+export default function Admin({ db, aoVivo, avisar, setEu }) {
   const [usuario, setUsuario] = useState(undefined) // undefined = carregando
   const [aba, setAba] = useState('inicio')
   const [editando, setEditando] = useState(null) // data do jogo aberto na aba Jogos
@@ -56,7 +57,8 @@ export default function Admin({ db, avisar, setEu }) {
 
   // Virada de mês: roda uma vez quando o admin abre o site num mês novo.
   useEffect(() => {
-    if (!usuario || virou.current) return
+    // só com dados ao vivo (nunca com a cópia salva no celular, que pode estar velha)
+    if (!usuario || !aoVivo || virou.current) return
     const v = calcularViradaDeMes(db)
     if (!v) return
     virou.current = true
@@ -65,7 +67,7 @@ export default function Admin({ db, avisar, setEu }) {
         avisar(v.qtd > 0 ? `Mês virou: ${v.qtd} pendências (${brl(v.total)}) foram para Devedores` : 'Novo mês iniciado.'),
       )
       .catch((e) => avisar('Erro na virada de mês: ' + e.message))
-  }, [usuario, db, avisar])
+  }, [usuario, aoVivo, db, avisar])
 
   if (usuario === undefined) return <p className="centro muted">Carregando…</p>
   if (!usuario) return <Login avisar={avisar} />
@@ -200,17 +202,21 @@ function EscolherMeuJogador({ db, setEu, salvar, avisar }) {
 }
 
 function Compartilhar({ data, valor }) {
+  const texto = mensagemWhatsApp(data, valor)
+  const podeCompartilhar = typeof navigator.share === 'function'
   return (
     <div className="dupla">
-      <a
-        className="btn whats"
-        href={`https://wa.me/?text=${encodeURIComponent(mensagemWhatsApp(data, valor))}`}
-        target="_blank"
-        rel="noreferrer"
-      >
+      <a className="btn whats" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noreferrer">
         WhatsApp
       </a>
-      <BotaoCopiar texto={linkDoDia(data)} rotulo="Copiar link" className="btn suave" />
+      {podeCompartilhar ? (
+        // menu nativo do celular (Telegram, Instagram, SMS…)
+        <button className="btn suave" onClick={() => navigator.share({ text: texto }).catch(() => {})}>
+          Compartilhar
+        </button>
+      ) : (
+        <BotaoCopiar texto={linkDoDia(data)} rotulo="Copiar link" className="btn suave" />
+      )}
     </div>
   )
 }
@@ -444,6 +450,7 @@ function EditarJogo({ db, data, jogo, salvar, avisar, voltar }) {
   const A = timeA(jogo)
   const B = timeB(jogo)
   const pagaramNoDia = Object.keys(jogo.pagamentos || {})
+  useVoltar(true, voltar) // botão voltar do celular volta para a lista
 
   function salvarDados() {
     const v = lerValor(valor)
@@ -753,14 +760,39 @@ function Jogadores({ db, salvar, avisar }) {
 
 function Ajustes({ db, salvar }) {
   const [pix, setPix] = useState(db.config?.chavePix || '')
+  const [nome, setNome] = useState(db.config?.nomePix || '')
+  const [cidade, setCidade] = useState(db.config?.cidadePix || '')
+
+  function salvarPix() {
+    salvar(
+      { 'config/chavePix': pix.trim(), 'config/nomePix': nome.trim(), 'config/cidadePix': cidade.trim() },
+      'Pix salvo ✓',
+    )
+  }
+
   return (
     <div className="tela">
       <section className="card">
+        <h3>Pix</h3>
         <label>
-          Chave PIX
+          Chave Pix
           <input value={pix} onChange={(e) => setPix(e.target.value)} placeholder="CPF, e-mail, celular ou aleatória" />
         </label>
-        <button className="btn largo" onClick={() => salvar({ 'config/chavePix': pix.trim() }, 'Chave PIX salva ✓')}>
+        <div className="campos">
+          <label>
+            Seu nome
+            <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Como no banco" maxLength={25} />
+          </label>
+          <label>
+            Cidade
+            <input value={cidade} onChange={(e) => setCidade(e.target.value)} placeholder="Ex.: São Paulo" maxLength={15} />
+          </label>
+        </div>
+        <p className="muted pequeno">
+          Com nome e cidade preenchidos, a galera recebe um <b>Pix copia e cola com o valor certo</b>, sem precisar digitar nada.
+          Celular no formato (11) 99999-9999.
+        </p>
+        <button className="btn largo" onClick={salvarPix}>
           Salvar
         </button>
       </section>

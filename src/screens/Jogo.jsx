@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Avatar, Status, Vazio } from '../components'
 import { brl, dataCurta, datasDosJogos, nomeDe, participantes, statusNoJogo, temTimes, timeA, timeB } from '../data'
 
@@ -7,6 +7,13 @@ export default function Jogo({ db, eu, diaInicial }) {
   const datas = datasDosJogos(db)
   const [dia, setDia] = useState(diaInicial)
   const jogo = db.jogos?.[dia]
+  const ativo = useRef(null)
+
+  // centraliza o dia escolhido na faixa de datas (rolagem lateral no celular)
+  useEffect(() => {
+    const el = ativo.current
+    if (el) el.parentElement.scrollTo({ left: el.offsetLeft - el.parentElement.clientWidth / 2 + el.offsetWidth / 2, behavior: 'smooth' })
+  }, [dia])
 
   if (!datas.length) {
     return <Vazio icone="📅" titulo="Nenhum jogo ainda">Quando o admin criar um jogo, ele aparece aqui.</Vazio>
@@ -19,7 +26,7 @@ export default function Jogo({ db, eu, diaInicial }) {
     <div className="tela">
       <nav className="dias" aria-label="Dias de jogo">
         {datas.map((d) => (
-          <button key={d} className={d === dia ? 'dia ativo' : 'dia'} onClick={() => setDia(d)}>
+          <button key={d} ref={d === dia ? ativo : null} className={d === dia ? 'dia ativo' : 'dia'} onClick={() => setDia(d)}>
             {dataCurta(d)}
             <Status status={statusNoJogo(db.jogos[d], eu.id)} ponto />
           </button>

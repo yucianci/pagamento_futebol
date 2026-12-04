@@ -57,6 +57,8 @@ p { margin: 0; line-height: 1.45; }
 a { color: var(--accent); }
 code { background: var(--surface-2); padding: 0 4px; border-radius: 4px; }
 button { font: inherit; color: inherit; }
+/* toque: sem atraso de clique, sem zoom por duplo toque e sem selecionar texto ao segurar */
+button, a, label, summary, .chip { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 input, select {
   width: 100%; font: inherit; font-size: 16px; color: var(--text);
   padding: 0.8rem 0.9rem; border: 1px solid var(--line); border-radius: 12px;
@@ -90,6 +92,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; col
 }
 .marca { font-weight: 800; font-size: 1.05rem; text-decoration: none; color: var(--text); }
 .marca span { margin-right: 2px; }
+.selo.apagado { background: var(--surface-2); color: var(--muted); font-weight: 600; }
 .selo { font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
 .perfil { background: none; border: 0; padding: 0; cursor: pointer; }
 
@@ -97,7 +100,6 @@ main { max-width: 520px; margin: 0 auto; padding: 0.25rem 1rem 2rem; }
 main.com-tabbar { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
 .tela { display: flex; flex-direction: column; gap: 0.9rem; }
 .tela.com-cta { padding-bottom: 6.5rem; }
-.ola { font-size: 0.95rem; color: var(--muted); margin-top: 0.25rem; }
 
 .card {
   background: var(--surface); border-radius: var(--raio); padding: 1.1rem;
@@ -161,6 +163,11 @@ main.com-tabbar { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
 button.linha-item, label.linha-item, summary.linha-item { cursor: pointer; }
 label.linha-item { flex-direction: row; font-size: 1rem; color: var(--text); }
 .linha-item.novo { color: var(--accent); border-bottom: 0; }
+/* retorno visual ao tocar (no celular não existe hover) */
+button.linha-item:active, label.linha-item:active, summary.linha-item:active, .atalho:active, .cartao-jogo:active, .dia:active {
+  background: var(--surface-2);
+}
+.chip:active { background: var(--devendo-bg); color: var(--devendo); }
 .seta { color: var(--muted); font-size: 1.3rem; line-height: 1; }
 .checklist input[type='checkbox'] {
   appearance: none; -webkit-appearance: none; flex: none; width: 24px; height: 24px; padding: 0; margin: 0;
@@ -198,9 +205,13 @@ label.linha-item { flex-direction: row; font-size: 1rem; color: var(--text); }
 .grana { font-size: 2.6rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .grana.pequena { font-size: 1.3rem; color: var(--accent); }
 .saldo .checklist { margin-top: 0.5rem; }
-.pix { flex-direction: row; align-items: center; gap: 0.75rem; }
-.pix b { display: block; margin-top: 2px; }
-.passos { margin: 0; padding: 0 0 0 1.3rem; color: var(--muted); font-size: 0.9rem; display: grid; gap: 0.25rem; }
+.pix b { margin-top: 2px; }
+.passos { margin: 0; padding: 0 0 0 1.3rem; color: var(--muted); font-size: 0.92rem; display: grid; gap: 0.45rem; }
+.passos li::marker { font-weight: 700; color: var(--accent); }
+.passos .btn { margin-top: -2px; }
+.pix .chave { border-top: 1px solid var(--line); padding-top: 0.7rem; }
+.pix .chave .link { padding: 0; white-space: nowrap; }
+.dica-app { background: var(--surface-2); border-radius: 12px; padding: 0.75rem; font-size: 0.88rem; }
 .heroi { align-items: center; text-align: center; padding: 2rem 1.25rem; gap: 0.5rem; }
 .selo-grande {
   width: 72px; height: 72px; border-radius: 99px; display: grid; place-items: center;
@@ -224,10 +235,14 @@ label.linha-item { flex-direction: row; font-size: 1rem; color: var(--text); }
   padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--bg) 70%, transparent);
 }
-.barra-cta .btn { display: flex; max-width: 488px; margin: 0 auto; box-shadow: 0 8px 24px rgb(21 128 61 / 30%); }
+.barra-cta { display: flex; gap: 0.5rem; justify-content: center; }
+.barra-cta { padding-inline: max(1rem, calc((100vw - 488px) / 2)); }
+.barra-cta .btn:not(.suave) { box-shadow: 0 8px 24px rgb(21 128 61 / 30%); }
+.barra-cta .btn.suave { flex: none; padding-inline: 1rem; background: var(--surface); border: 1.5px solid var(--accent); }
+.barra-cta .btn.cresce { padding-inline: 0.75rem; white-space: nowrap; }
 
 /* ===== Tela Jogo ===== */
-.dias { display: flex; gap: 0.4rem; overflow-x: auto; margin: 0 -1rem; padding: 0 1rem 0.2rem; scrollbar-width: none; }
+.dias { position: relative; scroll-snap-type: x proximity; display: flex; gap: 0.4rem; overflow-x: auto; margin: 0 -1rem; padding: 0 1rem 0.2rem; scrollbar-width: none; }
 .dias::-webkit-scrollbar { display: none; }
 .dia {
   flex: none; display: inline-flex; align-items: center; gap: 6px;
@@ -300,9 +315,10 @@ label.linha-item { flex-direction: row; font-size: 1rem; color: var(--text); }
   width: 100%; max-width: 520px; max-height: 88dvh; display: flex; flex-direction: column;
   background: var(--surface); border-radius: 22px 22px 0 0; animation: subir 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.sheet::before { content: ''; width: 40px; height: 5px; border-radius: 99px; background: var(--line); margin: 8px auto 0; }
-.sheet-topo { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 1.1rem 0.4rem; }
-.sheet-corpo { overflow-y: auto; padding: 0.4rem 1.1rem 1.1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.sheet-topo { padding: 0.5rem 1.1rem 0.4rem; touch-action: none; cursor: grab; }
+.alca { display: block; width: 40px; height: 5px; border-radius: 99px; background: var(--line); margin: 0 auto 0.6rem; }
+.sheet { transition: transform 0.2s; }
+.sheet-corpo { overflow-y: auto; overscroll-behavior: contain; padding: 0.4rem 1.1rem 1.1rem; display: flex; flex-direction: column; gap: 0.75rem; }
 .sheet-rodape { padding: 0.75rem 1.1rem calc(0.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .bloco-pessoa { background: var(--surface-2); border-radius: 14px; padding: 0 0.8rem 0.3rem; }
 .bloco-pessoa .checklist .linha-item { border-color: var(--line); }
@@ -326,6 +342,24 @@ label.linha-item { flex-direction: row; font-size: 1rem; color: var(--text); }
   z-index: 30; width: max-content; max-width: calc(100vw - 2rem);
   background: var(--text); color: var(--bg); padding: 0.75rem 1.1rem; border-radius: 14px;
   font-weight: 600; font-size: 0.92rem; box-shadow: 0 8px 30px rgb(0 0 0 / 25%); animation: surgir 0.2s ease-out;
+}
+
+/* ===== Telas baixas (iPhone SE, Androids compactos) ===== */
+@media (max-height: 700px) {
+  .grana { font-size: 2.2rem; }
+  .card { padding: 0.95rem; gap: 0.65rem; }
+  .linha-item { min-height: 48px; padding: 0.55rem 0.1rem; }
+  .placar-grande strong { font-size: 2.5rem; }
+  .heroi { padding: 1.4rem 1rem; }
+}
+@media (max-width: 400px) {
+  .barra-cta { gap: 0.4rem; }
+  .barra-cta .btn.grande { font-size: 1rem; }
+  .barra-cta .btn.suave { padding-inline: 0.8rem; }
+}
+@media (max-width: 360px) {
+  main { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .grana { font-size: 2rem; }
 }
 
 /* ===== Animações ===== */

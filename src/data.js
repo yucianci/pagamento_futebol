@@ -264,3 +264,44 @@ export function matiz(nome = '') {
   for (const ch of nome) h = (h * 31 + ch.codePointAt(0)) % 360
   return h
 }
+
+/* ---------- Pix "copia e cola" (BR Code estático, padrão do Banco Central) ---------- */
+
+const campoPix = (id, valor) => id + String(valor.length).padStart(2, '0') + valor
+
+function crc16(texto) {
+  let crc = 0xffff
+  for (let i = 0; i < texto.length; i++) {
+    crc ^= texto.charCodeAt(i) << 8
+    for (let b = 0; b < 8; b++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0')
+}
+
+const somenteAscii = (s = '', max) =>
+  s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().trim().slice(0, max)
+
+/** Ajusta a chave ao formato do Pix: CPF/CNPJ só números, celular com +55, e-mail minúsculo. */
+export function normalizarChavePix(chave = '') {
+  const k = chave.trim()
+  if (k.includes('@')) return k.toLowerCase()
+  if (/^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(k) || /^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/.test(k)) return k.replace(/\D/g, '')
+  if (/^\+?[\d\s()-]+$/.test(k) && /[\s()-]|^\+/.test(k)) {
+    const d = k.replace(/\D/g, '')
+    return '+' + (d.startsWith('55') && d.length > 11 ? d : '55' + d)
+  }
+  return k
+}
+
+/** Código Pix copia e cola com valor. Precisa de chave, nome e cidade do recebedor. */
+export function pixCopiaECola({ chave, nome, cidade, valor }) {
+  const conta = campoPix('00', 'br.gov.bcb.pix') + campoPix('01', normalizarChavePix(chave))
+  let p = campoPix('00', '01') + campoPix('26', conta) + campoPix('52', '0000') + campoPix('53', '986')
+  if (valor > 0) p += campoPix('54', Number(valor).toFixed(2))
+  p += campoPix('58', 'BR') + campoPix('59', somenteAscii(nome, 25) || 'RECEBEDOR')
+  p += campoPix('60', somenteAscii(cidade, 15) || 'BRASIL') + campoPix('62', campoPix('05', '***'))
+  p += '6304'
+  return p + crc16(p)
+}
+
+export const temPixCompleto = (config) => Boolean(config?.chavePix && config?.nomePix && config?.cidadePix)

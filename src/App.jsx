@@ -8,6 +8,7 @@ import Jogo from './screens/Jogo'
 import Admin from './screens/Admin'
 
 const CHAVE_EU = 'futebol.eu'
+const CHAVE_CACHE = 'futebol.cache'
 
 /** Rotas por hash: #/  |  #/dia/AAAA-MM-DD  |  #/admin */
 function lerRota() {
@@ -17,9 +18,9 @@ function lerRota() {
   return { tela: 'jogador', dia: m ? m[1] : null }
 }
 
-function lerEu() {
+function ler(chave) {
   try {
-    return JSON.parse(localStorage.getItem(CHAVE_EU))
+    return JSON.parse(localStorage.getItem(chave))
   } catch {
     return null
   }
@@ -27,10 +28,12 @@ function lerEu() {
 
 export default function App() {
   const [rota, setRota] = useState(lerRota)
-  const [db, setDb] = useState(null)
+  // Abre na hora com a última cópia salva no celular; o banco ao vivo atualiza em seguida.
+  const [db, setDb] = useState(() => (configurado ? ler(CHAVE_CACHE) : null))
+  const [aoVivo, setAoVivo] = useState(false)
   const [erro, setErro] = useState(null)
   const [demorando, setDemorando] = useState(false)
-  const [eu, setEuEstado] = useState(lerEu)
+  const [eu, setEuEstado] = useState(() => ler(CHAVE_EU))
   const [aba, setAba] = useState('pagar')
   const [perfil, setPerfil] = useState(false)
   const [aviso, setAviso] = useState(null)
@@ -50,7 +53,13 @@ export default function App() {
       (dados) => {
         clearTimeout(t)
         setDb(dados)
+        setAoVivo(true)
         setErro(null)
+        try {
+          localStorage.setItem(CHAVE_CACHE, JSON.stringify(dados))
+        } catch {
+          /* sem espaço: tudo bem, só não abre instantâneo */
+        }
       },
       (e) => setErro(e.message),
     )
@@ -95,7 +104,7 @@ export default function App() {
       </div>
     )
   } else if (admin) {
-    conteudo = <Admin db={db} avisar={avisar} setEu={setEu} />
+    conteudo = <Admin db={db} aoVivo={aoVivo} avisar={avisar} setEu={setEu} />
   } else if (!euAtual) {
     conteudo = <Identificar db={db} onEu={setEu} avisar={avisar} />
   } else {
@@ -128,6 +137,7 @@ export default function App() {
         <a href="#/" className="marca">
           <span>⚽</span> Futebol
         </a>
+        {db && !aoVivo && <span className="selo apagado">atualizando…</span>}
         {admin ? (
           <span className="selo">Admin</span>
         ) : (
@@ -150,6 +160,9 @@ export default function App() {
               <p className="muted pequeno">Salvo neste aparelho</p>
             </div>
           </div>
+          <p className="dica-app">
+            📲 <b>Dica:</b> no menu do navegador, toque em <b>Adicionar à tela inicial</b> para abrir como um app.
+          </p>
           <button
             className="btn suave largo"
             onClick={() => {

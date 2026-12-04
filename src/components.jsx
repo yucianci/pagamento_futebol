@@ -1,6 +1,7 @@
 // Componentes pequenos reaproveitados pelas telas.
 import { useEffect, useRef, useState } from 'react'
 import { copiar, iniciais, listaJogadores, matiz } from './data'
+import { useVoltar } from './useVoltar'
 
 const normalizar = (s) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
@@ -71,8 +72,12 @@ export function BotaoConfirmar({ children, confirmar = 'Toque para confirmar', o
   )
 }
 
-/** Painel que sobe de baixo da tela (para ações secundárias). */
+/** Painel que sobe de baixo da tela. Fecha com ✕, toque fora, arrastar para baixo ou "voltar". */
 export function Sheet({ titulo, onFechar, children, rodape }) {
+  const [arrasto, setArrasto] = useState(0)
+  const inicio = useRef(null)
+  useVoltar(true, onFechar)
+
   useEffect(() => {
     const esc = (e) => e.key === 'Escape' && onFechar()
     document.addEventListener('keydown', esc)
@@ -82,14 +87,35 @@ export function Sheet({ titulo, onFechar, children, rodape }) {
       document.body.classList.remove('travado')
     }
   }, [onFechar])
+
+  const toque = {
+    onTouchStart: (e) => (inicio.current = e.touches[0].clientY),
+    onTouchMove: (e) => inicio.current != null && setArrasto(Math.max(0, e.touches[0].clientY - inicio.current)),
+    onTouchEnd: () => {
+      inicio.current = null
+      if (arrasto > 90) onFechar()
+      else setArrasto(0)
+    },
+  }
+
   return (
     <div className="sheet-fundo" onClick={onFechar}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-topo">
-          <h2>{titulo}</h2>
-          <button className="fechar" onClick={onFechar} aria-label="Fechar">
-            ✕
-          </button>
+      <div
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={titulo}
+        onClick={(e) => e.stopPropagation()}
+        style={arrasto ? { transform: `translateY(${arrasto}px)`, transition: 'none' } : undefined}
+      >
+        <div className="sheet-topo" {...toque}>
+          <span className="alca" />
+          <div className="linha">
+            <h2>{titulo}</h2>
+            <button className="fechar" onClick={onFechar} aria-label="Fechar">
+              ✕
+            </button>
+          </div>
         </div>
         <div className="sheet-corpo">{children}</div>
         {rodape && <div className="sheet-rodape">{rodape}</div>}

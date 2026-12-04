@@ -1,8 +1,9 @@
 # ⚽ Futebol – Pagamentos
 
-Site leve (React + Vite) para a galera registrar o pagamento do futebol do dia.
-Os dados ficam num único JSON no **Firebase Realtime Database** (plano gratuito).
-Só o admin confirma pagamentos, cria jogos e informa times/placar.
+Site leve, feito para celular (React + Vite), para a galera pagar o futebol do dia.
+Os dados ficam num único JSON no **Firebase Realtime Database** (plano gratuito), acessado direto pela API REST,
+sem biblioteca do Firebase, para o site abrir rápido no 4G.
+Só o admin confirma pagamentos, cria jogos e informa times e placar.
 
 - Jogador: `https://SEU-SITE/#/dia/2026-12-04` (link que o admin manda no grupo)
 - Admin: `https://SEU-SITE/#/admin`
@@ -16,7 +17,7 @@ Só o admin confirma pagamentos, cria jogos e informa times/placar.
    Copie o **UID do usuário** que aparece na lista.
 4. **Regras do banco**: abra `database.rules.json`, troque as **duas** ocorrências de `COLE_AQUI_SEU_UID` pelo seu UID,
    cole o conteúdo em *Realtime Database > Regras* e clique em **Publicar**.
-5. **App web**: *Configurações do projeto (⚙️) > Seus apps > ícone `</>`*, registre um app e copie os valores do `firebaseConfig`.
+5. **App web**: *Configurações do projeto (⚙️) > Seus apps > ícone `</>`*, registre um app e copie do `firebaseConfig` o `apiKey` e o `databaseURL`.
 
 ## 2. Rodar no computador
 
@@ -26,13 +27,10 @@ npm install
 npm run dev
 ```
 
-| Variável no `.env`             | Campo no `firebaseConfig` |
-| ------------------------------ | ------------------------- |
-| `VITE_FIREBASE_API_KEY`        | `apiKey`                  |
-| `VITE_FIREBASE_AUTH_DOMAIN`    | `authDomain`              |
-| `VITE_FIREBASE_DATABASE_URL`   | `databaseURL`             |
-| `VITE_FIREBASE_PROJECT_ID`     | `projectId`               |
-| `VITE_FIREBASE_APP_ID`         | `appId`                   |
+| Variável no `.env`           | Campo no `firebaseConfig` |
+| ---------------------------- | ------------------------- |
+| `VITE_FIREBASE_API_KEY`      | `apiKey`                  |
+| `VITE_FIREBASE_DATABASE_URL` | `databaseURL`             |
 
 > Esses valores **não são segredos** (ficam visíveis em qualquer site Firebase). A segurança vem das regras do banco + login do admin.
 
@@ -41,9 +39,7 @@ npm run dev
 1. Envie o código para um repositório no GitHub (pode ser privado).
 2. Em <https://vercel.com>, entre com o GitHub (plano **Hobby**, gratuito, sem cartão) e clique em **Add New > Project**.
 3. Importe o repositório. A Vercel detecta o Vite sozinha (build `npm run build`, saída `dist`).
-4. Em **Environment Variables**, adicione as 5 variáveis `VITE_FIREBASE_*` com os mesmos valores do `.env` e clique em **Deploy**.
-5. No Firebase, em *Authentication > Configurações > Domínios autorizados*, adicione o domínio do site
-   (ex.: `futebol-da-galera.vercel.app`) para o login do admin funcionar.
+4. Em **Environment Variables**, adicione as 2 variáveis `VITE_FIREBASE_*` com os mesmos valores do `.env` e clique em **Deploy**.
 
 A cada `git push`, a Vercel publica a nova versão sozinha.
 
@@ -60,7 +56,8 @@ A cada `git push`, a Vercel publica a nova versão sozinha.
 - Abre o link do grupo e escolhe o nome (fica salvo no celular). Depois disso, entra direto.
 - A aba **Pagar** mostra **quanto a pessoa deve**: o jogo do link, os jogos do mês em que jogou e ainda não pagou e as pendências de meses anteriores.
   Já vem tudo marcado, e dá para desmarcar o que não quiser pagar agora.
-- Copia a chave PIX, paga no banco e toca em **Já paguei** (dois toques, para evitar engano). Fica 🟡 até o admin confirmar.
+- Na barra de baixo: **Copiar Pix** (copia e cola com o valor certo), paga no app do banco e toca em **Já paguei** (dois toques, para evitar engano).
+  Fica 🟡 até o admin confirmar.
 - **Pagar por outra pessoa**: escolhe uma ou mais pessoas e vê o que cada uma deve. Os nomes de quem está devendo aparecem primeiro.
 - A aba **Jogo** mostra o placar, os times e quem já pagou em cada dia (● verde pago, ● amarelo pendente, ● vermelho em aberto).
 
@@ -70,15 +67,25 @@ A cada `git push`, a Vercel publica a nova versão sozinha.
 - **Jogos**: resumo do mês (recebido / em aberto). Toque num jogo para informar o placar e montar os times **só com quem jogou**.
   Dá também para marcar como pago quem pagou em dinheiro, ou apagar o jogo.
 - **Galera**: devedores de meses anteriores (com o botão *Quitar*) e a lista de jogadores (editar nome, remover, juntar nomes repetidos).
-- **Ajustes**: chave PIX e o seu nome de jogador. Você entra como pago em todo jogo que cria.
+- **Ajustes**: chave Pix, **seu nome e cidade** e o seu nome de jogador. Você entra como pago em todo jogo que cria.
+  Com nome e cidade preenchidos, o botão **Copiar Pix** gera um *Pix copia e cola* com o valor exato: a pessoa só cola no app do banco.
 - **Virada de mês (automática)**: no primeiro acesso do admin num mês novo, o que ficou em aberto vai para *Devedores* com o valor daquele jogo, e os jogos do mês anterior são apagados.
+
+### Pensado para celular
+- Os botões principais ficam embaixo, ao alcance do polegar. Todos têm pelo menos 44 px de altura.
+- O botão **voltar** do Android e **arrastar para baixo** fecham os painéis. O voltar também sai da edição de um jogo.
+- Abre na hora com a última cópia dos dados salva no celular e atualiza sozinho em tempo real.
+- **Compartilhar** pelo menu do celular, além do WhatsApp.
+- Dá para instalar como app: no navegador, toque em **Adicionar à tela inicial**.
+- O modo escuro acompanha o celular.
 
 ## Estrutura
 
 ```
 src/
   App.jsx            rotas por hash, carga do banco, identificação
-  firebase.js        init + helpers (o login só carrega na área admin)
+  firebase.js        acesso ao Firebase via REST: tempo real (EventSource), escrita e login do admin
+  useVoltar.js       botão voltar do celular fecha painéis/telas
   data.js            regras: datas, totais, virada de mês, mesclagem, links
   components.jsx     busca de jogadores, etiquetas de status
   screens/           Identificar, Jogo, Admin
@@ -89,7 +96,7 @@ database.rules.json  regras de segurança do Realtime Database
 
 ```bash
 npx firebase-tools emulators:start --only database,auth --project demo-futebol
-# em outro terminal, com VITE_USE_EMULATOR=1 no .env
+# em outro terminal, com VITE_USE_EMULATOR=1 e VITE_FIREBASE_API_KEY=qualquer-coisa no .env
 # e VITE_FIREBASE_DATABASE_URL=http://127.0.0.1:9000?ns=demo-futebol-default-rtdb
 npm run dev
 ```
