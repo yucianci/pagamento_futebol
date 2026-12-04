@@ -1,6 +1,6 @@
 {
-  "name": "Society – Pagamentos",
-  "short_name": "Society",
+  "name": "Society Pay",
+  "short_name": "Society Pay",
   "description": "Pague o futebol do dia em segundos.",
   "start_url": "./",
   "scope": "./",

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Avatar, BotaoConfirmar, BotaoCopiar, BuscaJogadores, Status, Vazio } from '../components'
 import { useVoltar } from '../useVoltar'
-import { atualizar, criarJogador, entrarAdmin, ouvirAuth, sairAdmin } from '../firebase'
+import { atualizar, criarJogador, entrarAdmin, ouvirAuth, sairAdmin, VAGAS_CADASTRO } from '../firebase'
 import {
   brl,
   calcularMesclagem,
@@ -11,6 +11,7 @@ import {
   emTime,
   hoje,
   linkDoDia,
+  listaCadastros,
   listaDividas,
   listaJogadores,
   mensagemWhatsApp,
@@ -84,6 +85,7 @@ export default function Admin({ db, aoVivo, avisar, setEu }) {
   }
 
   const pendentes = listaPendentes(db)
+  const cadastros = listaCadastros(db).length
   const abrirJogo = (d) => {
     setEditando(d)
     setAba('jogos')
@@ -119,8 +121,8 @@ export default function Admin({ db, aoVivo, avisar, setEu }) {
           >
             <span className="tab-icone">
               {icone}
-              {id === 'inicio' && pendentes.length > 0 && (
-                <span className="badge">{agruparPorJogador(pendentes).length}</span>
+              {id === 'inicio' && pendentes.length + cadastros > 0 && (
+                <span className="badge">{agruparPorJogador(pendentes).length + cadastros}</span>
               )}
             </span>
             {rotulo}
@@ -281,6 +283,7 @@ function Inicio({ db, salvar, avisar, adminId, pendentes, abrirJogo }) {
 
   return (
     <div className="tela">
+      <Cadastros db={db} salvar={salvar} />
       {jogoHoje && !novo ? (
         <section className="card">
           <span className="rotulo">Jogo de hoje</span>
@@ -378,6 +381,54 @@ function Inicio({ db, salvar, avisar, adminId, pendentes, abrirJogo }) {
       </section>
     </div>
   )
+}
+
+/** Pedidos de cadastro: ninguém vê esses nomes até o admin aprovar. */
+function Cadastros({ db, salvar }) {
+  const lista = listaCadastros(db)
+  if (!lista.length) return null
+  const existentes = new Set(listaJogadores(db).map((j) => j.nome.trim().toLowerCase()))
+  const aprovar = (c) => salvar({ [`jogadores/${c.id}`]: { nome: c.nome }, [`cadastros/${c.vaga}`]: null }, `${c.nome} aprovado ✓`)
+  const recusar = (c) => salvar({ [`cadastros/${c.vaga}`]: null }, `Cadastro de ${c.nome} recusado`)
+  return (
+    <section className="card destaque-cadastro">
+      <div className="linha">
+        <h3>Novos cadastros</h3>
+        <span className={lista.length >= VAGAS_CADASTRO ? 'selo alerta-selo' : 'selo'}>
+          {lista.length}/{VAGAS_CADASTRO}
+        </span>
+      </div>
+      <ul className="lista">
+        {lista.map((c) => (
+          <li key={c.vaga} className="linha-item">
+            <Avatar nome={c.nome} />
+            <span className="cresce">
+              <b>{c.nome}</b>
+              <small className="muted bloco">pediu {quando(c.em)}</small>
+              {existentes.has(c.nome.trim().toLowerCase()) && <small className="fora bloco">⚠️ já existe alguém com esse nome</small>}
+            </span>
+            <BotaoConfirmar className="redondo nao" rotulo={`Recusar ${c.nome}`} confirmar="Recusar?" onConfirmar={() => recusar(c)}>
+              ✕
+            </BotaoConfirmar>
+            <button className="redondo sim" aria-label={`Aprovar ${c.nome}`} onClick={() => aprovar(c)}>
+              ✓
+            </button>
+          </li>
+        ))}
+      </ul>
+      {lista.length >= VAGAS_CADASTRO && (
+        <p className="fora">Vagas cheias: ninguém novo consegue se cadastrar até você aprovar ou recusar alguém.</p>
+      )}
+    </section>
+  )
+}
+
+function quando(em) {
+  const min = Math.round((Date.now() - em) / 60000)
+  if (min < 1) return 'agora'
+  if (min < 60) return `há ${min} min`
+  const h = Math.round(min / 60)
+  return h < 24 ? `há ${h} h` : `há ${Math.round(h / 24)} dia(s)`
 }
 
 function CriarJogo({ db, adminId, salvar, avisar, valorSugerido, onCriado, cancelar }) {

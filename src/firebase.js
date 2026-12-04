@@ -131,7 +131,31 @@ async function requisicao(metodo, caminho, corpo) {
 /** Escrita atômica em vários caminhos: { 'jogos/2026-12-04/valor': 10, ... } */
 export const atualizar = (caminhos) => requisicao('PATCH', '', caminhos)
 
-/** Cadastra um jogador novo e devolve { id, nome }. */
+export const VAGAS_CADASTRO = 5
+
+/**
+ * Jogador novo pede cadastro: ocupa uma das 5 vagas de espera (cadastros/v1..v5; chaves com letra para o Firebase não virar lista) até o admin
+ * aprovar ou recusar. Enquanto isso o nome não aparece para ninguém. Devolve { id, nome }.
+ */
+export async function pedirCadastro(db, nome) {
+  const limpo = nome.trim().slice(0, 30)
+  const ocupadas = Object.keys(db.cadastros || {})
+  const livres = Array.from({ length: VAGAS_CADASTRO }, (_, i) => `v${i + 1}`).filter((v) => !ocupadas.includes(v))
+  if (!livres.length) throw new Error('LOTADO')
+  const id = crypto.randomUUID().slice(0, 8)
+  for (const vaga of livres) {
+    try {
+      await requisicao('PUT', `cadastros/${vaga}`, { id, nome: limpo, em: Date.now() })
+      return { id, nome: limpo }
+    } catch (e) {
+      // outra pessoa pegou a vaga ao mesmo tempo: tenta a próxima
+      if (!/permiss/i.test(e.message)) throw e
+    }
+  }
+  throw new Error('LOTADO')
+}
+
+/** Cadastra um jogador direto (só o admin pode). Devolve { id, nome }. */
 export async function criarJogador(nome) {
   const id = crypto.randomUUID().slice(0, 8)
   const limpo = nome.trim().slice(0, 30)

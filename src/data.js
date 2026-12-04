@@ -47,7 +47,7 @@ export function linkDoDia(data) {
 }
 
 export function mensagemWhatsApp(data, valor) {
-  return `⚽ Society ${formatarData(data).slice(0, 5)} — ${brl(valor)} por pessoa. Paga e registra aqui: ${linkDoDia(data)}`
+  return `⚽ Society Pay ${formatarData(data).slice(0, 5)} — ${brl(valor)} por pessoa. Paga e registra aqui: ${linkDoDia(data)}`
 }
 
 export function nomeDe(db, id) {
@@ -63,6 +63,13 @@ export function listaJogadores(db) {
 
 /** O jogador é goleiro neste jogo? (um por time: jogo.goleiros = { A: id, B: id }) */
 export const ehGoleiro = (jogo, id) => Boolean(id) && (jogo?.goleiros?.A === id || jogo?.goleiros?.B === id)
+
+/** Pedidos de cadastro esperando o admin: [{ vaga, id, nome, em }] */
+export const listaCadastros = (db) =>
+  Object.entries(db.cadastros || {})
+    .filter(([, c]) => c?.id)
+    .map(([vaga, c]) => ({ vaga, ...c }))
+    .sort((a, b) => a.em - b.em)
 
 /** Datas dos jogos, da mais recente para a mais antiga. */
 export function datasDosJogos(db) {

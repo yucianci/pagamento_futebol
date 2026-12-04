@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { BotaoConfirmar, BotaoCopiar, Avatar, BuscaJogadores, Dinheiro, Pergunta, Placar, Sheet, Status } from '../components'
-import { atualizar, criarJogador } from '../firebase'
+import { atualizar } from '../firebase'
 import {
   aguardando,
   brl,
@@ -263,14 +263,6 @@ function PagarPorOutro({ db, eu, diaFoco, avisar, onFechar }) {
   const [perguntar, setPerguntar] = useState(false)
   const fora = selecionados.filter((i) => i.foraDoTime)
 
-  async function cadastrar(nome) {
-    try {
-      adicionar((await criarJogador(nome)).id)
-    } catch (e) {
-      avisar('Erro ao cadastrar: ' + e.message)
-    }
-  }
-
   async function pagar(confirmado) {
     if (fora.length && !confirmado) return setPerguntar(true)
     setPerguntar(false)
@@ -336,10 +328,10 @@ function PagarPorOutro({ db, eu, diaFoco, avisar, onFechar }) {
         excluir={[eu.id, ...pessoas]}
         primeiro={comDivida}
         rolagem
-        onCriar={cadastrar}
         onEscolher={(j) => adicionar(j.id)}
         detalhe={(j) => devendo(j.id) > 0 && <span className="num devendo">{brl(devendo(j.id))}</span>}
       />
+      <p className="dica centro">Não achou? A pessoa precisa se cadastrar e ser aprovada pelo admin.</p>
     </Sheet>
   )
 }

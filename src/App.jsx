@@ -3,7 +3,7 @@ import { configurado, ouvirBanco } from './firebase'
 import { Avatar, Sheet, Vazio } from './components'
 import { AdminIdContexto } from './contexto'
 import { datasDosJogos, hoje } from './data'
-import Identificar from './screens/Identificar'
+import Identificar, { AguardandoAprovacao } from './screens/Identificar'
 import Pagar from './screens/Pagar'
 import Jogo from './screens/Jogo'
 import Admin from './screens/Admin'
@@ -107,6 +107,8 @@ export default function App() {
     )
   } else if (admin) {
     conteudo = <Admin db={db} aoVivo={aoVivo} avisar={avisar} setEu={setEu} />
+  } else if (!euAtual && eu && Object.values(db.cadastros || {}).some((c) => c?.id === eu.id)) {
+    conteudo = <AguardandoAprovacao nome={eu.nome} onTrocar={() => setEu(null)} />
   } else if (!euAtual) {
     conteudo = <Identificar db={db} onEu={setEu} avisar={avisar} />
   } else {
@@ -139,7 +141,7 @@ export default function App() {
         <a href="#/" className="marca">
           <span>⚽</span>
           <b>
-            Soci<em>ety</em>
+            Society <em>Pay</em>
           </b>
         </a>
         {db && !aoVivo && <span className="selo apagado">atualizando…</span>}

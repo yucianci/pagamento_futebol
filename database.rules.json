@@ -15,9 +15,19 @@
 
     "jogadores": {
       "$id": {
-        ".write": "!data.exists() && newData.exists()",
         ".validate": "newData.hasChildren(['nome'])",
         "nome": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30" },
+        "$outro": { ".validate": false }
+      }
+    },
+
+    "cadastros": {
+      "$vaga": {
+        ".write": "!data.exists() && newData.exists() && !root.child('jogadores').child(newData.child('id').val()).exists()",
+        ".validate": "$vaga.matches(/^v[1-5]$/) && newData.hasChildren(['id', 'nome', 'em'])",
+        "id": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{8}$/)" },
+        "nome": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 30" },
+        "em": { ".validate": "newData.isNumber() && newData.val() <= now" },
         "$outro": { ".validate": false }
       }
     },
