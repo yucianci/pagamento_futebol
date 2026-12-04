@@ -36,20 +36,23 @@ npm run dev
 
 > Esses valores **não são segredos** (ficam visíveis em qualquer site Firebase). A segurança vem das regras do banco + login do admin.
 
-## 3. Publicar de graça
+## 3. Publicar de graça na Vercel
 
-### Opção A – GitHub Pages (já configurado)
-1. Crie um repositório no GitHub e envie o código (`git push`).
-2. Em **Settings > Pages**, em *Source* escolha **GitHub Actions**.
-3. Em **Settings > Secrets and variables > Actions > aba Variables**, crie as 5 variáveis `VITE_FIREBASE_*`.
-4. Faça um push na `main` (ou rode o workflow manualmente em *Actions*). O site sai em `https://SEU-USUARIO.github.io/NOME-DO-REPO/`.
+1. Envie o código para um repositório no GitHub (pode ser privado).
+2. Em <https://vercel.com>, entre com o GitHub (plano **Hobby**, gratuito, sem cartão) e clique em **Add New > Project**.
+3. Importe o repositório. A Vercel detecta o Vite sozinha (build `npm run build`, saída `dist`).
+4. Em **Environment Variables**, adicione as 5 variáveis `VITE_FIREBASE_*` com os mesmos valores do `.env` e clique em **Deploy**.
+5. No Firebase, em *Authentication > Configurações > Domínios autorizados*, adicione o domínio do site
+   (ex.: `futebol-da-galera.vercel.app`) para o login do admin funcionar.
 
-### Opção B – Vercel
-1. Em <https://vercel.com>, importe o repositório (framework: Vite).
-2. Em *Environment Variables*, adicione as 5 variáveis `VITE_FIREBASE_*` e faça o deploy.
+A cada `git push`, a Vercel publica a nova versão sozinha.
 
-**Por último:** no Firebase, em *Authentication > Configurações > Domínios autorizados*, adicione o domínio do site
-(ex.: `seu-usuario.github.io` ou `seu-site.vercel.app`) para o login do admin funcionar.
+### Por que é tudo gratuito
+- **Vercel Hobby**: hospeda o site (só arquivos estáticos, sem servidor).
+- **Firebase plano Spark**: gratuito e **sem cartão de crédito**, então não há como gerar cobrança.
+  Limites: 1 GB armazenado, 10 GB/mês de download e 100 conexões simultâneas.
+  O banco deste site tem poucos KB. Mesmo com 30 jogadores abrindo várias vezes por dia, o uso fica bem abaixo de 1% do limite.
+  Se algum limite estourasse, o Firebase só pausaria o banco até o mês seguinte, sem cobrar nada.
 
 ## 4. Uso no dia a dia
 
