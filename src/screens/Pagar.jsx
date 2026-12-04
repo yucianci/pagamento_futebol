@@ -267,7 +267,7 @@ function PagarPorOutro({ db, eu, diaFoco, avisar, onFechar }) {
         db={db}
         excluir={[eu.id, ...pessoas]}
         primeiro={comDivida}
-        limite={6}
+        rolagem
         onCriar={cadastrar}
         onEscolher={(j) => adicionar(j.id)}
         detalhe={(j) => devendo(j.id) > 0 && <span className="num devendo">{brl(devendo(j.id))}</span>}

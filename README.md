@@ -1,4 +1,4 @@
-# ⚽ Futebol – Pagamentos
+# ⚽ Society – Pagamentos
 
 Site leve, feito para celular (React + Vite), para a galera pagar o futebol do dia.
 Os dados ficam num único JSON no **Firebase Realtime Database** (plano gratuito), acessado direto pela API REST,

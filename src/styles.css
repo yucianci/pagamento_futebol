@@ -416,3 +416,5 @@ button.linha-item:active, label.linha-item:active, summary.linha-item:active, .a
 }
 .btn-cadastrar { margin-top: 0; }
 .luvinha { font-size: 0.85em; line-height: 1; }
+/* pagar por outra pessoa: lista com altura fixa e rolagem dentro da janela */
+.sheet .busca.rolagem .lista { max-height: min(340px, 42dvh); }

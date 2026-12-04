@@ -47,7 +47,7 @@ export function linkDoDia(data) {
 }
 
 export function mensagemWhatsApp(data, valor) {
-  return `⚽ Futebol ${formatarData(data).slice(0, 5)} — ${brl(valor)} por pessoa. Paga e registra aqui: ${linkDoDia(data)}`
+  return `⚽ Society ${formatarData(data).slice(0, 5)} — ${brl(valor)} por pessoa. Paga e registra aqui: ${linkDoDia(data)}`
 }
 
 export function nomeDe(db, id) {

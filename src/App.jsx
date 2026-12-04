@@ -137,7 +137,7 @@ export default function App() {
     <AdminIdContexto.Provider value={db?.config?.adminJogadorId ?? null}>
       <header className="topo">
         <a href="#/" className="marca">
-          <span>⚽</span> Futebol
+          <span>⚽</span> Society
         </a>
         {db && !aoVivo && <span className="selo apagado">atualizando…</span>}
         {admin ? (
