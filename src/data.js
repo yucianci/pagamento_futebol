@@ -209,7 +209,9 @@ export function emAberto(db, jogadorId, diaFoco) {
   for (const [data, jogo] of Object.entries(db.jogos || {})) {
     if (jogo.pagamentos?.[jogadorId]) continue
     if (data === diaFoco || emTime(jogo, jogadorId)) {
-      itens.push({ uid: `j:${data}:${jogadorId}`, tipo: 'jogo', jogador: jogadorId, data, valor: Number(jogo.valor) || 0 })
+      // foraDoTime: o admin já montou os times e a pessoa não está em nenhum
+      const foraDoTime = temTimes(jogo) && !emTime(jogo, jogadorId)
+      itens.push({ uid: `j:${data}:${jogadorId}`, tipo: 'jogo', jogador: jogadorId, data, valor: Number(jogo.valor) || 0, foraDoTime })
     }
   }
   for (const d of listaDividas(db, jogadorId)) {

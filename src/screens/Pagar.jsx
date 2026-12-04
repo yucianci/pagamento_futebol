@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { BotaoConfirmar, BotaoCopiar, Avatar, BuscaJogadores, Sheet, Status } from '../components'
+import { BotaoConfirmar, BotaoCopiar, Avatar, BuscaJogadores, Pergunta, Sheet, Status } from '../components'
 import { atualizar, criarJogador } from '../firebase'
 import {
   aguardando,
@@ -8,6 +8,7 @@ import {
   dataCurta,
   datasDosJogos,
   emAberto,
+  nomeDe,
   rotuloItem,
   soma,
   pixCopiaECola,
@@ -25,13 +26,17 @@ export default function Pagar({ db, eu, diaFoco, avisar, verJogo }) {
   const chavePix = db.config?.chavePix
   const ultimo = datasDosJogos(db)[0]
   const fecharOutro = useCallback(() => setOutro(false), [])
+  const [perguntar, setPerguntar] = useState(false)
+  const fora = selecionados.filter((i) => i.foraDoTime)
 
-  async function pagar() {
+  async function pagar(confirmado) {
+    if (fora.length && !confirmado) return setPerguntar(true)
+    setPerguntar(false)
     try {
       await atualizar(caminhosPagamento(db, selecionados, eu.id))
       navigator.vibrate?.(30)
       setDesmarcados(new Set())
-      avisar('Enviado! Agora é só aguardar a confirmação.')
+      avisar('Enviado! Agora é só aguardar o admin confirmar.')
     } catch (e) {
       avisar('Não foi possível registrar: ' + e.message)
     }
@@ -39,6 +44,7 @@ export default function Pagar({ db, eu, diaFoco, avisar, verJogo }) {
 
   return (
     <div className={itens.length ? 'tela com-cta' : 'tela'}>
+      {esperando.length > 0 && itens.length > 0 && <Aguardando itens={esperando} />}
       {itens.length > 0 ? (
         <>
           <section className="card saldo">
@@ -50,31 +56,21 @@ export default function Pagar({ db, eu, diaFoco, avisar, verJogo }) {
           {chavePix && <ComoPagar config={db.config} />}
         </>
       ) : esperando.length > 0 ? (
-        <section className="card heroi">
-          <div className="selo-grande pendente">⏳</div>
-          <h2>Aguardando confirmação</h2>
-          <p className="muted">Você registrou {brl(soma(esperando))}. Assim que o admin confirmar, fica tudo verde.</p>
-        </section>
+        <>
+          <section className="card heroi">
+            <div className="selo-grande pendente">⏳</div>
+            <h2>Aguardando confirmação do admin</h2>
+            <p className="muted">
+              Você registrou {brl(soma(esperando))}. Ainda <b>não está confirmado</b>: assim que o admin conferir o Pix, fica tudo verde.
+            </p>
+          </section>
+          <Aguardando itens={esperando} lista />
+        </>
       ) : (
         <section className="card heroi">
           <div className="selo-grande pago">✓</div>
           <h2>Tudo em dia!</h2>
           <p className="muted">Você não tem nenhum pagamento em aberto.</p>
-        </section>
-      )}
-
-      {esperando.length > 0 && itens.length > 0 && (
-        <section className="card">
-          <h3>Aguardando confirmação</h3>
-          <ul className="lista">
-            {esperando.map((i) => (
-              <li key={i.uid} className="linha-item">
-                <span className="cresce">{rotuloItem(i)}</span>
-                <span className="num">{brl(i.valor)}</span>
-                <Status status="pendente" ponto />
-              </li>
-            ))}
-          </ul>
         </section>
       )}
 
@@ -110,15 +106,85 @@ export default function Pagar({ db, eu, diaFoco, avisar, verJogo }) {
             className="btn grande cresce"
             disabled={!selecionados.length}
             confirmar={`Confirmar ${brl(total)}?`}
-            onConfirmar={pagar}
+            onConfirmar={() => pagar(false)}
           >
             Já paguei {brl(total)}
           </BotaoConfirmar>
         </div>
       )}
 
+      {perguntar && (
+        <PerguntaFora
+          db={db}
+          eu={eu}
+          itens={fora}
+          onSim={() => pagar(true)}
+          onNao={() => {
+            setPerguntar(false)
+            setDesmarcados((s) => new Set([...s, ...fora.map((i) => i.uid)]))
+          }}
+        />
+      )}
+
       {outro && <PagarPorOutro db={db} eu={eu} diaFoco={diaFoco || ultimo} avisar={avisar} onFechar={fecharOutro} />}
     </div>
+  )
+}
+
+/** Aviso amarelo: pagamentos registrados que o admin ainda não confirmou. */
+function Aguardando({ itens, lista }) {
+  return (
+    <section className="card aguardando">
+      {!lista && (
+        <p className="aguardando-topo">
+          <span>⏳</span>
+          <span>
+            <b>{brl(soma(itens))} aguardando confirmação do admin.</b> Ainda não está confirmado.
+          </span>
+        </p>
+      )}
+      <ul className="lista">
+        {itens.map((i) => (
+          <li key={i.uid} className="linha-item">
+            <span className="cresce">{rotuloItem(i)}</span>
+            <span className="num">{brl(i.valor)}</span>
+            <Status status="pendente" ponto />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** "Tem certeza que jogou?" quando a pessoa não está na lista (times) daquele jogo. */
+function PerguntaFora({ db, eu, itens, onSim, onNao }) {
+  const pessoas = [...new Set(itens.map((i) => i.jogador))]
+  const dias = [...new Set(itens.map((i) => dataCurta(i.data)))].join(' e ')
+  const sou = pessoas.length === 1 && pessoas[0] === eu.id
+  const varias = pessoas.length > 1
+  const nomes = pessoas.map((id) => nomeDe(db, id)).join(', ')
+  return (
+    <Pergunta
+      icone="🤔"
+      titulo={sou ? 'Tem certeza que jogou?' : varias ? 'Tem certeza que eles jogaram?' : `Tem certeza que ${nomes} jogou?`}
+      sim={sou ? 'Joguei sim, enviar' : varias ? 'Jogaram sim, enviar' : 'Jogou sim, enviar'}
+      nao={sou ? 'Ops, não joguei' : 'Ops, não jogou'}
+      onSim={onSim}
+      onNao={onNao}
+    >
+      <p>
+        {sou ? (
+          <>
+            Seu nome <b>não está na lista</b> do jogo de <b>{dias}</b>.
+          </>
+        ) : (
+          <>
+            <b>{nomes}</b> não {varias ? 'estão' : 'está'} <b>na lista</b> do jogo de <b>{dias}</b>.
+          </>
+        )}
+      </p>
+      <p>Se {sou ? 'você jogou' : varias ? 'jogaram' : 'jogou'} e o admin esqueceu de colocar, pode enviar tranquilo: ele confere antes de aprovar. 😉</p>
+    </Pergunta>
   )
 }
 
@@ -188,7 +254,10 @@ function Checklist({ itens, desmarcados, setDesmarcados }) {
         <li key={i.uid}>
           <label className="linha-item">
             <input type="checkbox" checked={!desmarcados.has(i.uid)} onChange={() => alternar(i.uid)} />
-            <span className="cresce">{rotuloItem(i)}</span>
+            <span className="cresce">
+              {rotuloItem(i)}
+              {i.foraDoTime && <small className="fora bloco">⚠️ nome não está na lista desse jogo</small>}
+            </span>
             <span className="num">{brl(i.valor)}</span>
           </label>
         </li>
@@ -208,6 +277,8 @@ function PagarPorOutro({ db, eu, diaFoco, avisar, onFechar }) {
   const comDivida = Object.keys(db.jogadores || {}).filter((id) => devendo(id) > 0)
 
   const adicionar = (id) => setPessoas((p) => (p.includes(id) ? p : [...p, id]))
+  const [perguntar, setPerguntar] = useState(false)
+  const fora = selecionados.filter((i) => i.foraDoTime)
 
   async function cadastrar(nome) {
     try {
@@ -217,11 +288,13 @@ function PagarPorOutro({ db, eu, diaFoco, avisar, onFechar }) {
     }
   }
 
-  async function pagar() {
+  async function pagar(confirmado) {
+    if (fora.length && !confirmado) return setPerguntar(true)
+    setPerguntar(false)
     try {
       await atualizar(caminhosPagamento(db, selecionados, eu.id))
       navigator.vibrate?.(30)
-      avisar('Enviado! Aguardando confirmação.')
+      avisar('Enviado! Aguardando o admin confirmar.')
       onFechar()
     } catch (e) {
       avisar('Não foi possível registrar: ' + e.message)
@@ -238,13 +311,25 @@ function PagarPorOutro({ db, eu, diaFoco, avisar, onFechar }) {
             className="btn grande largo"
             disabled={!selecionados.length}
             confirmar={`Confirmar ${brl(total)}?`}
-            onConfirmar={pagar}
+            onConfirmar={() => pagar(false)}
           >
             Já paguei {brl(total)}
           </BotaoConfirmar>
         )
       }
     >
+      {perguntar && (
+        <PerguntaFora
+          db={db}
+          eu={eu}
+          itens={fora}
+          onSim={() => pagar(true)}
+          onNao={() => {
+            setPerguntar(false)
+            setDesmarcados((s) => new Set([...s, ...fora.map((i) => i.uid)]))
+          }}
+        />
+      )}
       {porPessoa.map(({ id, itens }) => (
         <div key={id} className="bloco-pessoa">
           <div className="linha-item cabeca-pessoa">

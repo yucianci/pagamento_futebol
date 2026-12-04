@@ -8,6 +8,7 @@ import {
   calcularViradaDeMes,
   dataCurta,
   datasDosJogos,
+  emTime,
   hoje,
   linkDoDia,
   listaDividas,
@@ -142,7 +143,8 @@ function listaPendentes(db) {
   for (const [data, jogo] of Object.entries(db.jogos || {})) {
     for (const [id, p] of Object.entries(jogo.pagamentos || {})) {
       if (p.status === 'pendente') {
-        itens.push({ uid: `j:${data}:${id}`, tipo: 'jogo', jogador: id, data, valor: jogo.valor, pagoPor: p.pagoPor })
+        const foraDoTime = temTimes(jogo) && !emTime(jogo, id)
+        itens.push({ uid: `j:${data}:${id}`, tipo: 'jogo', jogador: id, data, valor: jogo.valor, pagoPor: p.pagoPor, foraDoTime })
       }
     }
   }
@@ -261,13 +263,18 @@ function Inicio({ db, salvar, avisar, adminId, pendentes, abrirJogo }) {
     salvar(c, msg || `${nomeDe(db, itens[0].jogador)} confirmado ✓`)
   }
 
+  /** Recusar: o pagamento some (o jogo volta a ficar em aberto para a pessoa). */
+  const caminhosRecusa = (i) =>
+    i.tipo === 'jogo'
+      ? { [`jogos/${i.data}/pagamentos/${i.jogador}`]: null }
+      : { [`devedores/${i.chave}`]: { jogador: i.jogador, data: i.data, valor: i.valor, status: 'devendo' } }
+
   function recusar(i) {
-    salvar(
-      i.tipo === 'jogo'
-        ? { [`jogos/${i.data}/pagamentos/${i.jogador}`]: null }
-        : { [`devedores/${i.chave}`]: { jogador: i.jogador, data: i.data, valor: i.valor, status: 'devendo' } },
-      'Pagamento recusado',
-    )
+    salvar(caminhosRecusa(i), 'Pagamento recusado')
+  }
+
+  function recusarVarios(itens) {
+    salvar(Object.assign({}, ...itens.map(caminhosRecusa)), `${nomeDe(db, itens[0].jogador)}: recusado`)
   }
 
   const confirmarTodos = () => confirmar(pendentes, `${pendentes.length} pagamentos confirmados ✓`)
@@ -328,7 +335,16 @@ function Inicio({ db, salvar, avisar, adminId, pendentes, abrirJogo }) {
                       <small className="muted bloco">
                         {brl(soma(itens))} · {itens.length > 1 ? `${itens.length} itens` : rotuloItem(itens[0])}
                       </small>
+                      {itens.some((i) => i.foraDoTime) && <small className="fora bloco">⚠️ não está na lista do jogo</small>}
                     </span>
+                    <BotaoConfirmar
+                      className="redondo nao"
+                      rotulo={`Recusar ${nomeDe(db, id)}`}
+                      confirmar="Recusar?"
+                      onConfirmar={() => recusarVarios(itens)}
+                    >
+                      ✕
+                    </BotaoConfirmar>
                     <button
                       className="redondo sim"
                       aria-label="Confirmar"
@@ -346,6 +362,7 @@ function Inicio({ db, salvar, avisar, adminId, pendentes, abrirJogo }) {
                         <span className="cresce pequeno">
                           {rotuloItem(i)} · {brl(i.valor)}
                           {i.pagoPor !== i.jogador && <small className="muted bloco">pago por {nomeDe(db, i.pagoPor)}</small>}
+                          {i.foraDoTime && <small className="fora bloco">⚠️ não está na lista desse jogo</small>}
                         </span>
                         <BotaoConfirmar className="btn perigo pequeno" confirmar="Recusar?" onConfirmar={() => recusar(i)}>
                           Recusar

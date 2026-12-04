@@ -51,15 +51,18 @@ export function BotaoCopiar({ texto, rotulo = 'Copiar', className = 'btn suave p
  * Confirmação em dois toques, sem janela extra:
  * o 1º toque troca o texto para `confirmar`, o 2º (em até 4 s) executa.
  */
-export function BotaoConfirmar({ children, confirmar = 'Toque para confirmar', onConfirmar, className = 'btn', disabled }) {
+export function BotaoConfirmar({ children, confirmar = 'Toque para confirmar', onConfirmar, className = 'btn', disabled, rotulo }) {
   const [armado, setArmado] = useState(false)
   const t = useRef()
   useEffect(() => () => clearTimeout(t.current), [])
   return (
     <button
+      type="button"
       className={`${className}${armado ? ' armado' : ''}`}
       disabled={disabled}
-      onClick={() => {
+      aria-label={rotulo}
+      onClick={(e) => {
+        e.preventDefault() // dentro de <summary> não abre/fecha a sanfona
         if (armado) {
           clearTimeout(t.current)
           setArmado(false)
@@ -72,6 +75,30 @@ export function BotaoConfirmar({ children, confirmar = 'Toque para confirmar', o
     >
       {armado ? confirmar : children}
     </button>
+  )
+}
+
+/** Caixa de pergunta no meio da tela (fica por cima de tudo, inclusive dos painéis). */
+export function Pergunta({ icone, titulo, children, sim, nao, onSim, onNao }) {
+  useEffect(() => {
+    const esc = (e) => e.key === 'Escape' && onNao()
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+  }, [onNao])
+  return (
+    <div className="pergunta-fundo" onClick={onNao}>
+      <div className="pergunta" role="alertdialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
+        {icone && <div className="pergunta-icone">{icone}</div>}
+        <h2>{titulo}</h2>
+        <div className="muted pergunta-texto">{children}</div>
+        <button className="btn grande largo" onClick={onSim}>
+          {sim}
+        </button>
+        <button className="btn suave largo" onClick={onNao}>
+          {nao}
+        </button>
+      </div>
+    </div>
   )
 }
 
