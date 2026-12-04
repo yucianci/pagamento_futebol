@@ -373,3 +373,5 @@ button.linha-item:active, label.linha-item:active, summary.linha-item:active, .a
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.link-discreto { display: block; margin: 1.5rem auto 0; padding: 0.75rem; background: none; border: 0; font: inherit; font-size: 0.8rem; color: var(--muted); text-align: center; text-decoration: underline; text-underline-offset: 3px; opacity: 0.8; }

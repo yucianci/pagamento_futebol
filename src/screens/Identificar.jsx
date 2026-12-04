@@ -30,6 +30,9 @@ export default function Identificar({ db, onEu, avisar }) {
         autoFocus={!temJogadores}
       />
       {temJogadores && <p className="dica centro">Não está na lista? Digite seu nome e toque em cadastrar.</p>}
+      <a className="link-discreto" href="#/admin">
+        Área do admin
+      </a>
     </div>
   )
 }

@@ -13,7 +13,8 @@ const CHAVE_CACHE = 'futebol.cache'
 /** Rotas por hash: #/  |  #/dia/AAAA-MM-DD  |  #/admin */
 function lerRota() {
   const h = location.hash.replace(/^#\/?/, '')
-  if (h === 'admin') return { tela: 'admin' }
+  // aceita #/admin, #admin, #/admin/ e também /admin (sem #)
+  if (/^admin\/?$/i.test(h) || /\/admin\/?$/i.test(location.pathname)) return { tela: 'admin' }
   const m = h.match(/^dia\/(\d{4}-\d{2}-\d{2})$/)
   return { tela: 'jogador', dia: m ? m[1] : null }
 }
@@ -171,6 +172,15 @@ export default function App() {
             }}
           >
             Não sou eu · trocar
+          </button>
+          <button
+            className="link-discreto"
+            onClick={() => {
+              location.hash = '#/admin'
+              setPerfil(false)
+            }}
+          >
+            Área do admin
           </button>
         </Sheet>
       )}

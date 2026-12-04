@@ -45,7 +45,7 @@ npm run dev
 A cada `git push`, a Netlify publica a nova versão sozinha.
 
 ### Entrar como admin
-Abra o endereço do site com `#/admin` no final (ex.: `https://seusite.netlify.app/#/admin`) e entre com o
+Toque em **Área do admin** (no fim da tela inicial ou no seu perfil), ou abra o site com `/admin` no final, e entre com o
 e-mail e a senha do usuário criado em **Firebase > Authentication > Users**. O celular guarda o login.
 
 ### Por que é tudo gratuito
