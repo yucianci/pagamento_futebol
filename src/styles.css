@@ -194,6 +194,16 @@ button.linha-item:active, label.linha-item:active, summary.linha-item:active, .a
 @media (prefers-color-scheme: dark) {
   .avatar { background: hsl(var(--h) 30% 22%); color: hsl(var(--h) 60% 80%); }
 }
+/* avatar do admin: dourado com coroa */
+.avatar.admin {
+  position: relative; background: linear-gradient(135deg, #fde68a, #f59e0b); color: #5b3700;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #f59e0b;
+}
+.avatar.admin::after {
+  content: '👑'; position: absolute; top: -0.62em; right: -0.42em; font-size: 0.95em;
+  transform: rotate(18deg); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+}
+.avatar.admin.pequeno { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px #f59e0b; }
 
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
 .status i { width: 8px; height: 8px; border-radius: 99px; background: currentColor; flex: none; }

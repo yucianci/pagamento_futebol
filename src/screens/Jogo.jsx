@@ -81,7 +81,7 @@ export default function Jogo({ db, eu, diaInicial }) {
                 const p = jogo.pagamentos?.[id]
                 return (
                   <li key={id} className="linha-item">
-                    <Avatar nome={nomeDe(db, id)} pequeno />
+                    <Avatar id={id} nome={nomeDe(db, id)} pequeno />
                     <span className="cresce">
                       {nomeDe(db, id)}
                       {p && p.pagoPor !== id && <small className="muted"> · por {nomeDe(db, p.pagoPor)}</small>}

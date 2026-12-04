@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { configurado, ouvirBanco } from './firebase'
 import { Avatar, Sheet, Vazio } from './components'
+import { AdminIdContexto } from './contexto'
 import { datasDosJogos, hoje } from './data'
 import Identificar from './screens/Identificar'
 import Pagar from './screens/Pagar'
@@ -133,7 +134,7 @@ export default function App() {
   }
 
   return (
-    <>
+    <AdminIdContexto.Provider value={db?.config?.adminJogadorId ?? null}>
       <header className="topo">
         <a href="#/" className="marca">
           <span>⚽</span> Futebol
@@ -144,7 +145,7 @@ export default function App() {
         ) : (
           euAtual && (
             <button className="perfil" onClick={() => setPerfil(true)} aria-label="Perfil">
-              <Avatar nome={euAtual.nome} pequeno />
+              <Avatar id={euAtual.id} nome={euAtual.nome} pequeno />
             </button>
           )
         )}
@@ -155,7 +156,7 @@ export default function App() {
       {perfil && euAtual && (
         <Sheet titulo="Perfil" onFechar={fecharPerfil}>
           <div className="perfil-info">
-            <Avatar nome={euAtual.nome} />
+            <Avatar id={euAtual.id} nome={euAtual.nome} />
             <div>
               <b>{euAtual.nome}</b>
               <p className="muted pequeno">Salvo neste aparelho</p>
@@ -190,7 +191,7 @@ export default function App() {
           {aviso}
         </div>
       )}
-    </>
+    </AdminIdContexto.Provider>
   )
 }
 

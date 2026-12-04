@@ -248,7 +248,7 @@ function PagarPorOutro({ db, eu, diaFoco, avisar, onFechar }) {
       {porPessoa.map(({ id, itens }) => (
         <div key={id} className="bloco-pessoa">
           <div className="linha-item cabeca-pessoa">
-            <Avatar nome={db.jogadores[id]?.nome} />
+            <Avatar id={id} nome={db.jogadores[id]?.nome} />
             <b className="cresce">{db.jogadores[id]?.nome}</b>
             <button className="fechar" onClick={() => setPessoas((p) => p.filter((x) => x !== id))} aria-label="Remover">
               ✕

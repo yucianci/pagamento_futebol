@@ -1,5 +1,6 @@
 // Componentes pequenos reaproveitados pelas telas.
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { AdminIdContexto } from './contexto'
 import { copiar, iniciais, listaJogadores, matiz } from './data'
 import { useVoltar } from './useVoltar'
 
@@ -19,9 +20,11 @@ export function Status({ status, ponto }) {
   )
 }
 
-export function Avatar({ nome, pequeno }) {
+export function Avatar({ nome, id, pequeno }) {
+  const adminId = useContext(AdminIdContexto)
+  const admin = id != null && id === adminId
   return (
-    <span className={pequeno ? 'avatar pequeno' : 'avatar'} style={{ '--h': matiz(nome) }} aria-hidden>
+    <span className={'avatar' + (pequeno ? ' pequeno' : '') + (admin ? ' admin' : '')} style={{ '--h': matiz(nome) }} aria-hidden>
       {iniciais(nome)}
     </span>
   )
@@ -169,14 +172,14 @@ export function BuscaJogadores({
           <li key={j.id}>
             {onEscolher ? (
               <button className="linha-item" onClick={() => onEscolher(j)}>
-                <Avatar nome={j.nome} />
+                <Avatar nome={j.nome} id={j.id} />
                 <span className="cresce">{j.nome}</span>
                 {detalhe?.(j)}
                 <span className="seta">›</span>
               </button>
             ) : (
               <div className="linha-item">
-                <Avatar nome={j.nome} />
+                <Avatar nome={j.nome} id={j.id} />
                 <span className="cresce">
                   {j.nome}
                   {detalhe?.(j)}

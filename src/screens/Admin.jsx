@@ -322,7 +322,7 @@ function Inicio({ db, salvar, avisar, adminId, pendentes, abrirJogo }) {
               <li key={id}>
                 <details className="sanfona">
                   <summary className="linha-item">
-                    <Avatar nome={nomeDe(db, id)} />
+                    <Avatar id={id} nome={nomeDe(db, id)} />
                     <span className="cresce">
                       <b>{nomeDe(db, id)}</b>
                       <small className="muted bloco">
@@ -581,7 +581,7 @@ function EditarJogo({ db, data, jogo, salvar, avisar, voltar }) {
             const st = statusNoJogo(jogo, id)
             return (
               <li key={id} className="linha-item">
-                <Avatar nome={nomeDe(db, id)} pequeno />
+                <Avatar id={id} nome={nomeDe(db, id)} pequeno />
                 <span className="cresce">
                   {nomeDe(db, id)}
                   <span className="bloco">
@@ -636,7 +636,7 @@ function Devedores({ db, salvar }) {
           <li key={id}>
             <details className="sanfona">
               <summary className="linha-item">
-                <Avatar nome={nomeDe(db, id)} />
+                <Avatar id={id} nome={nomeDe(db, id)} />
                 <span className="cresce">
                   {nomeDe(db, id)}
                   <small className="muted bloco">
@@ -762,7 +762,7 @@ function Jogadores({ db, salvar, avisar }) {
       <ul className="lista">
         {jogadores.map((j) => (
           <li key={j.id} className="linha-item">
-            <Avatar nome={j.nome} pequeno />
+            <Avatar id={j.id} nome={j.nome} pequeno />
             {editando?.id === j.id ? (
               <>
                 <input
@@ -838,7 +838,7 @@ function Ajustes({ db, salvar }) {
 
       <section className="card">
         <div className="linha-item">
-          <Avatar nome={nomeDe(db, db.config?.adminJogadorId)} />
+          <Avatar id={db.config?.adminJogadorId} nome={nomeDe(db, db.config?.adminJogadorId)} />
           <span className="cresce">
             {nomeDe(db, db.config?.adminJogadorId)}
             <small className="muted bloco">Seu nome de jogador</small>
