@@ -33,7 +33,12 @@ const ABAS = [
   ['ajustes', '⚙️', 'Ajustes'],
 ]
 
-const lerValor = (v) => Number(String(v).replace(',', '.'))
+/** Aceita "15", "15,50", "15.50", "R$ 15,00" e "1.200,00". */
+function lerValor(v) {
+  let t = String(v).replace(/[^\d.,]/g, '')
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.')
+  return Math.round(Number(t) * 100) / 100
+}
 
 export default function Admin({ db, aoVivo, avisar, setEu }) {
   const [usuario, setUsuario] = useState(undefined) // undefined = carregando
@@ -388,7 +393,7 @@ function CriarJogo({ db, adminId, salvar, avisar, valorSugerido, onCriado, cance
         </label>
         <label>
           Valor por pessoa
-          <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="R$ 0,00" required />
+          <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="Ex.: 15 ou 15,50" required />
         </label>
       </div>
       <button className="btn grande largo">Criar jogo</button>
