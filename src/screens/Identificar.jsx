@@ -11,18 +11,14 @@ export default function Identificar({ db, onEu, avisar }) {
   }
 
   return (
-    <div className="card">
-      <h2>Quem é você?</h2>
-      <p className="muted">Escolha seu nome. Se for novo, digite e toque em cadastrar.</p>
-      <BuscaJogadores
-        db={db}
-        onCriar={novo}
-        acao={(j) => (
-          <button className="item" onClick={() => onEu(j)}>
-            {j.nome}
-          </button>
-        )}
-      />
+    <div className="boas-vindas">
+      <div className="cabeca">
+        <div className="vazio-icone">👋</div>
+        <h1>Quem é você?</h1>
+        <p className="muted">Escolha seu nome uma vez. Ele fica salvo neste celular.</p>
+      </div>
+      <BuscaJogadores db={db} onCriar={novo} onEscolher={onEu} placeholder="Digite seu nome" />
+      <p className="dica centro">Não achou? Digite seu nome e toque em cadastrar.</p>
     </div>
   )
 }

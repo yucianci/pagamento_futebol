@@ -22,6 +22,12 @@ export function formatarData(iso) {
   return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')} (${dia})`
 }
 
+/** '2026-12-04' -> 'sex, 04/12' */
+export function dataCurta(iso) {
+  const f = formatarData(iso)
+  return `${f.slice(7, -1)}, ${f.slice(0, 5)}`
+}
+
 /** '2026-11' -> 'novembro/2026' */
 export function formatarMes(aaaamm) {
   const [a, m] = aaaamm.split('-').map(Number)
@@ -34,8 +40,6 @@ export const brl = (v) => fmtBRL.format(Number(v) || 0)
 
 /** 12.5 -> '12,50' (para campos de valor) */
 export const valorParaCampo = (v) => (v == null || v === '' ? '' : Number(v).toFixed(2).replace('.', ','))
-
-export const ICONES = { pago: '✅', pendente: '🟡', devendo: '🔴' }
 
 /** Link que o admin manda no grupo. */
 export function linkDoDia(data) {
@@ -185,4 +189,78 @@ export async function copiar(texto) {
     document.execCommand('copy')
     t.remove()
   }
+}
+
+/* ---------- Pagamentos do ponto de vista do jogador ---------- */
+
+/**
+ * O que um jogador tem em aberto (ainda não registrou pagamento):
+ *  - o jogo em foco (o dia do link), se ainda não registrou;
+ *  - jogos do mês em que está num time e não registrou;
+ *  - dívidas de meses anteriores com status "devendo".
+ * Cada item: { uid, tipo: 'jogo' | 'divida', jogador, data, valor, chave? }
+ */
+export function emAberto(db, jogadorId, diaFoco) {
+  const itens = []
+  for (const [data, jogo] of Object.entries(db.jogos || {})) {
+    if (jogo.pagamentos?.[jogadorId]) continue
+    if (data === diaFoco || emTime(jogo, jogadorId)) {
+      itens.push({ uid: `j:${data}:${jogadorId}`, tipo: 'jogo', jogador: jogadorId, data, valor: Number(jogo.valor) || 0 })
+    }
+  }
+  for (const d of listaDividas(db, jogadorId)) {
+    if (d.status === 'devendo') itens.push({ uid: `d:${d.chave}`, tipo: 'divida', ...d, valor: Number(d.valor) || 0 })
+  }
+  return itens.sort((a, b) => a.data.localeCompare(b.data))
+}
+
+/** Pagamentos que o jogador registrou e ainda esperam o admin. */
+export function aguardando(db, jogadorId) {
+  const itens = []
+  for (const [data, jogo] of Object.entries(db.jogos || {})) {
+    const p = jogo.pagamentos?.[jogadorId]
+    if (p?.status === 'pendente') itens.push({ uid: `j:${data}`, tipo: 'jogo', data, valor: Number(jogo.valor) || 0, pagoPor: p.pagoPor })
+  }
+  for (const d of listaDividas(db, jogadorId)) {
+    if (d.status === 'pendente') itens.push({ uid: `d:${d.chave}`, tipo: 'divida', ...d, valor: Number(d.valor) || 0 })
+  }
+  return itens.sort((a, b) => a.data.localeCompare(b.data))
+}
+
+/** Update atômico que registra os itens como pagos (pendentes) por `pagadorId`. */
+export function caminhosPagamento(db, itens, pagadorId) {
+  const em = Date.now()
+  const c = {}
+  for (const i of itens) {
+    if (i.tipo === 'jogo') {
+      c[`jogos/${i.data}/pagamentos/${i.jogador}`] = { pagoPor: pagadorId, status: 'pendente', em }
+    } else {
+      const d = db.devedores[i.chave]
+      c[`devedores/${i.chave}`] = { jogador: d.jogador, data: d.data, valor: d.valor, status: 'pendente', pagoPor: pagadorId }
+    }
+  }
+  return c
+}
+
+export const soma = (itens) => itens.reduce((s, i) => s + (Number(i.valor) || 0), 0)
+
+/** Descrição curta de um item: 'Jogo de sex, 04/12' ou 'Pendência de nov · 20/11' */
+export function rotuloItem(i) {
+  if (i.tipo === 'jogo') return `Jogo de ${dataCurta(i.data)}`
+  const mes = formatarMes(i.data.slice(0, 7)).slice(0, 3)
+  return `Pendência de ${mes} · ${i.data.slice(8)}/${i.data.slice(5, 7)}`
+}
+
+/* ---------- Visual ---------- */
+
+export function iniciais(nome = '?') {
+  const p = nome.trim().split(/\s+/)
+  return ((p[0]?.[0] || '?') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase()
+}
+
+/** Matiz estável (0-359) a partir do nome, para a cor do avatar. */
+export function matiz(nome = '') {
+  let h = 0
+  for (const ch of nome) h = (h * 31 + ch.codePointAt(0)) % 360
+  return h
 }

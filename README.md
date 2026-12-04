@@ -56,22 +56,22 @@ A cada `git push`, a Vercel publica a nova versão sozinha.
 
 ## 4. Uso no dia a dia
 
-**Admin (`#/admin`)**
-1. No primeiro acesso: faça login e escolha/cadastre **seu nome de jogador** (você entra como pago em todo jogo).
-   Em *Configurações*, informe a **chave PIX**.
-2. Acabou o jogo: **Criar jogo** com a data e o valor e toque em **Enviar no WhatsApp** (ou *Copiar link*).
-3. Em **Editar**, monte o Time A e o Time B **só com quem jogou** e informe o placar.
-   ⚠️ Quem está num time e não pagou vira devedor na virada do mês. Por isso, jogos sem times aparecem com aviso.
-4. Em **Confirmar pagamentos**, confirme ou recuse os pagamentos pendentes.
-   Pagou em dinheiro? Use *Editar > Marcar pago*.
-5. **Virada de mês (automática)**: no primeiro acesso do admin num mês novo, tudo que ficou pendente
-   (ou quem jogou e não registrou) vai para **Devedores** com o valor daquele jogo, e os jogos do mês anterior são apagados.
-6. **Jogadores**: renomear ou remover. Remover alguém que tem registros pede para **mesclar** com outro nome (para duplicados).
+**Jogador** (abas *Pagar* e *Jogo*)
+- Abre o link do grupo e escolhe o nome (fica salvo no celular). Depois disso, entra direto.
+- A aba **Pagar** mostra **quanto a pessoa deve**: o jogo do link, os jogos do mês em que jogou e ainda não pagou e as pendências de meses anteriores.
+  Já vem tudo marcado, e dá para desmarcar o que não quiser pagar agora.
+- Copia a chave PIX, paga no banco e toca em **Já paguei** (dois toques, para evitar engano). Fica 🟡 até o admin confirmar.
+- **Pagar por outra pessoa**: escolhe uma ou mais pessoas e vê o que cada uma deve. Os nomes de quem está devendo aparecem primeiro.
+- A aba **Jogo** mostra o placar, os times e quem já pagou em cada dia (● verde pago, ● amarelo pendente, ● vermelho em aberto).
 
-**Jogador**
-- Abre o link, escolhe o nome (fica salvo no celular), toca em **Paguei este jogo** e o pagamento fica *pendente* até o admin confirmar.
-- Pode **pagar para outro jogador**, trocar o dia no topo (✅ pago · 🟡 pendente · 🔴 jogou e não pagou)
-  e pagar **dívidas de meses anteriores** (suas ou da galera).
+**Admin** (`#/admin`, abas na parte de baixo)
+- **Início**: crie o jogo (data + valor por pessoa) e toque em **WhatsApp** para mandar o link no grupo.
+  Em **Para confirmar**, toque no ✓ para confirmar tudo de uma pessoa. Toque no nome para ver os detalhes ou recusar um item.
+- **Jogos**: resumo do mês (recebido / em aberto). Toque num jogo para informar o placar e montar os times **só com quem jogou**.
+  Dá também para marcar como pago quem pagou em dinheiro, ou apagar o jogo.
+- **Galera**: devedores de meses anteriores (com o botão *Quitar*) e a lista de jogadores (editar nome, remover, juntar nomes repetidos).
+- **Ajustes**: chave PIX e o seu nome de jogador. Você entra como pago em todo jogo que cria.
+- **Virada de mês (automática)**: no primeiro acesso do admin num mês novo, o que ficou em aberto vai para *Devedores* com o valor daquele jogo, e os jogos do mês anterior são apagados.
 
 ## Estrutura
 

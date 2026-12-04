@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { BuscaJogadores, Tag } from '../components'
+import { Avatar, BotaoConfirmar, BotaoCopiar, BuscaJogadores, Status, Vazio } from '../components'
 import { atualizar, criarJogador, entrarAdmin, ouvirAuth, sairAdmin } from '../firebase'
 import {
   brl,
   calcularMesclagem,
   calcularViradaDeMes,
-  copiar,
+  dataCurta,
   datasDosJogos,
-  formatarData,
   hoje,
   linkDoDia,
   listaDividas,
@@ -17,6 +16,8 @@ import {
   nomeDe,
   participantes,
   resumoJogo,
+  rotuloItem,
+  soma,
   statusNoJogo,
   temTimes,
   timeA,
@@ -24,13 +25,24 @@ import {
   valorParaCampo,
 } from '../data'
 
+const ABAS = [
+  ['inicio', '🏠', 'Início'],
+  ['jogos', '📅', 'Jogos'],
+  ['galera', '👥', 'Galera'],
+  ['ajustes', '⚙️', 'Ajustes'],
+]
+
+const lerValor = (v) => Number(String(v).replace(',', '.'))
+
 export default function Admin({ db, avisar, setEu }) {
   const [usuario, setUsuario] = useState(undefined) // undefined = carregando
+  const [aba, setAba] = useState('inicio')
+  const [editando, setEditando] = useState(null) // data do jogo aberto na aba Jogos
   const virou = useRef(false)
 
   useEffect(() => ouvirAuth(setUsuario), [])
 
-  /** Helper: grava e mostra aviso de sucesso/erro. */
+  /** Grava e mostra aviso de sucesso/erro. */
   async function salvar(caminhos, ok) {
     try {
       await atualizar(caminhos)
@@ -50,11 +62,7 @@ export default function Admin({ db, avisar, setEu }) {
     virou.current = true
     atualizar(v.caminhos)
       .then(() =>
-        avisar(
-          v.qtd > 0
-            ? `Mês virou: ${v.qtd} pendências (${brl(v.total)}) movidas para devedores`
-            : 'Novo mês iniciado.',
-        ),
+        avisar(v.qtd > 0 ? `Mês virou: ${v.qtd} pendências (${brl(v.total)}) foram para Devedores` : 'Novo mês iniciado.'),
       )
       .catch((e) => avisar('Erro na virada de mês: ' + e.message))
   }, [usuario, db, avisar])
@@ -67,43 +75,105 @@ export default function Admin({ db, avisar, setEu }) {
     return <EscolherMeuJogador db={db} setEu={setEu} salvar={salvar} avisar={avisar} />
   }
 
+  const pendentes = listaPendentes(db)
+  const abrirJogo = (d) => {
+    setEditando(d)
+    setAba('jogos')
+  }
+  const props = { db, salvar, avisar }
+
   return (
     <>
-      <CriarJogo db={db} adminId={adminId} salvar={salvar} avisar={avisar} />
-      <Pendentes db={db} salvar={salvar} />
-      <JogosDoMes db={db} salvar={salvar} avisar={avisar} />
-      <Devedores db={db} salvar={salvar} />
-      <Jogadores db={db} salvar={salvar} avisar={avisar} />
-      <Configuracoes db={db} salvar={salvar} />
-      <p className="centro">
-        <a href="#/">Ir para o site</a> ·{' '}
-        <button className="link" onClick={sairAdmin}>
-          Sair do admin
-        </button>
-      </p>
+      {aba === 'inicio' && <Inicio {...props} adminId={adminId} pendentes={pendentes} abrirJogo={abrirJogo} />}
+      {aba === 'jogos' &&
+        (editando && db.jogos?.[editando] ? (
+          <EditarJogo {...props} data={editando} jogo={db.jogos[editando]} voltar={() => setEditando(null)} />
+        ) : (
+          <ListaJogos db={db} abrirJogo={abrirJogo} />
+        ))}
+      {aba === 'galera' && (
+        <div className="tela">
+          <Devedores {...props} />
+          <Jogadores {...props} />
+        </div>
+      )}
+      {aba === 'ajustes' && <Ajustes {...props} />}
+
+      <nav className="tabbar">
+        {ABAS.map(([id, icone, rotulo]) => (
+          <button
+            key={id}
+            className={aba === id ? 'ativa' : ''}
+            onClick={() => {
+              setAba(id)
+              if (id === 'jogos') setEditando(null)
+            }}
+          >
+            <span className="tab-icone">
+              {icone}
+              {id === 'inicio' && pendentes.length > 0 && (
+                <span className="badge">{agruparPorJogador(pendentes).length}</span>
+              )}
+            </span>
+            {rotulo}
+          </button>
+        ))}
+      </nav>
     </>
   )
 }
 
+function agruparPorJogador(itens) {
+  const g = {}
+  for (const i of itens) (g[i.jogador] ||= []).push(i)
+  return Object.entries(g)
+}
+
+/** Tudo que aguarda confirmação: pagamentos de jogos do mês + dívidas antigas. */
+function listaPendentes(db) {
+  const itens = []
+  for (const [data, jogo] of Object.entries(db.jogos || {})) {
+    for (const [id, p] of Object.entries(jogo.pagamentos || {})) {
+      if (p.status === 'pendente') {
+        itens.push({ uid: `j:${data}:${id}`, tipo: 'jogo', jogador: id, data, valor: jogo.valor, pagoPor: p.pagoPor })
+      }
+    }
+  }
+  for (const d of listaDividas(db)) {
+    if (d.status === 'pendente') itens.push({ uid: `d:${d.chave}`, tipo: 'divida', ...d })
+  }
+  return itens.sort((a, b) => a.data.localeCompare(b.data))
+}
+
+/* ------------------------------------------------------------------ */
+
 function Login({ avisar }) {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
   async function entrar(e) {
     e.preventDefault()
+    setEnviando(true)
     try {
       await entrarAdmin(email, senha)
     } catch {
       avisar('E-mail ou senha inválidos.')
     }
+    setEnviando(false)
   }
 
   return (
-    <form className="card" onSubmit={entrar}>
-      <h2>Área do admin</h2>
-      <input type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      <input type="password" placeholder="Senha" value={senha} onChange={(e) => setSenha(e.target.value)} required />
-      <button className="btn grande">Entrar</button>
+    <form className="boas-vindas" onSubmit={entrar}>
+      <div className="cabeca">
+        <div className="vazio-icone">🔐</div>
+        <h1>Área do admin</h1>
+      </div>
+      <input type="email" placeholder="E-mail" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <input type="password" placeholder="Senha" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+      <button className="btn grande largo" disabled={enviando}>
+        {enviando ? 'Entrando…' : 'Entrar'}
+      </button>
     </form>
   )
 }
@@ -113,112 +183,74 @@ function EscolherMeuJogador({ db, setEu, salvar, avisar }) {
     if (await salvar({ 'config/adminJogadorId': j.id }, `Pronto, ${j.nome}!`)) setEu(j)
   }
   return (
-    <div className="card">
-      <h2>Quem é você na lista?</h2>
-      <p className="muted">Você joga também: escolha ou cadastre seu nome. Você entra como pago em todo jogo criado.</p>
+    <div className="boas-vindas">
+      <div className="cabeca">
+        <div className="vazio-icone">🙋</div>
+        <h1>Qual é o seu nome?</h1>
+        <p className="muted">Você também joga: entra como pago em todo jogo que criar.</p>
+      </div>
       <BuscaJogadores
         db={db}
+        placeholder="Digite seu nome"
         onCriar={(nome) => criarJogador(nome).then(escolher, (e) => avisar('Erro: ' + e.message))}
-        acao={(j) => (
-          <button className="item" onClick={() => escolher(j)}>
-            {j.nome}
-          </button>
-        )}
+        onEscolher={escolher}
       />
     </div>
   )
 }
 
-function LinkDoDia({ data, valor, avisar }) {
+function Compartilhar({ data, valor }) {
   return (
-    <div className="acoes">
-      <button className="btn pequeno" onClick={() => copiar(linkDoDia(data)).then(() => avisar('Link copiado!'))}>
-        Copiar link
-      </button>
+    <div className="dupla">
       <a
-        className="btn pequeno whats"
+        className="btn whats"
         href={`https://wa.me/?text=${encodeURIComponent(mensagemWhatsApp(data, valor))}`}
         target="_blank"
         rel="noreferrer"
       >
-        Enviar no WhatsApp
+        WhatsApp
       </a>
+      <BotaoCopiar texto={linkDoDia(data)} rotulo="Copiar link" className="btn suave" />
     </div>
   )
 }
 
-function CriarJogo({ db, adminId, salvar, avisar }) {
-  const ultimo = db.jogos?.[datasDosJogos(db)[0]]
-  const [data, setData] = useState(hoje())
-  const [valor, setValor] = useState(valorParaCampo(ultimo?.valor))
-  const [criado, setCriado] = useState(null)
-
-  async function criar(e) {
-    e.preventDefault()
-    const v = Number(String(valor).replace(',', '.'))
-    if (!(v > 0)) return avisar('Informe o valor do jogo.')
-    if (db.jogos?.[data]) return avisar('Já existe jogo nesse dia.')
-    const ok = await salvar(
-      {
-        [`jogos/${data}/valor`]: v,
-        // o admin sempre começa como pago
-        [`jogos/${data}/pagamentos/${adminId}`]: { pagoPor: adminId, status: 'pago', em: Date.now() },
-      },
-      'Jogo criado!',
-    )
-    if (ok) setCriado({ data, valor: v })
-  }
-
+function Progresso({ jogo }) {
+  const r = resumoJogo(jogo)
+  const pct = r.pessoas ? Math.round((r.pagos / r.pessoas) * 100) : 0
   return (
-    <form className="card destaque" onSubmit={criar}>
-      <h2>Criar jogo / gerar link</h2>
-      <div className="campos">
-        <label>
-          Data
-          <input type="date" value={data} min={`${mesCorrente()}-01`} onChange={(e) => setData(e.target.value)} required />
-        </label>
-        <label>
-          Valor (R$)
-          <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" required />
-        </label>
+    <div className="progresso">
+      <div className="linha pequeno">
+        <span>
+          {r.pagos} de {r.pessoas} pagos
+        </span>
+        <span className="muted">{brl(r.recebido)} recebido</span>
       </div>
-      <button className="btn grande">Criar jogo</button>
-      {criado && db.jogos?.[criado.data] && (
-        <div className="sub">
-          <p>
-            Link de {formatarData(criado.data)}: <small className="muted">{linkDoDia(criado.data)}</small>
-          </p>
-          <LinkDoDia data={criado.data} valor={criado.valor} avisar={avisar} />
-        </div>
-      )}
-    </form>
+      <div className="barra">
+        <i style={{ width: `${pct}%` }} />
+      </div>
+    </div>
   )
 }
 
-/** Tudo que está aguardando minha confirmação: jogos do mês + dívidas antigas. */
-function Pendentes({ db, salvar }) {
-  const itens = []
-  for (const [data, jogo] of Object.entries(db.jogos || {})) {
-    for (const [id, p] of Object.entries(jogo.pagamentos || {})) {
-      if (p.status === 'pendente') itens.push({ tipo: 'jogo', jogador: id, data, valor: jogo.valor, pagoPor: p.pagoPor })
-    }
-  }
-  for (const d of listaDividas(db)) {
-    if (d.status === 'pendente') itens.push({ tipo: 'divida', ...d })
-  }
-  itens.sort((a, b) => a.data.localeCompare(b.data))
+/* ------------------------------ Início ------------------------------ */
 
-  function confirmar(i) {
-    salvar(
-      i.tipo === 'jogo'
-        ? { [`jogos/${i.data}/pagamentos/${i.jogador}/status`]: 'pago' }
-        : { [`devedores/${i.chave}`]: null }, // dívida quitada sai da lista
-      `${nomeDe(db, i.jogador)}: pagamento confirmado`,
-    )
+function Inicio({ db, salvar, avisar, adminId, pendentes, abrirJogo }) {
+  const [novo, setNovo] = useState(false)
+  const ultimo = datasDosJogos(db)[0]
+  const jogoHoje = db.jogos?.[hoje()] ? hoje() : null
+
+  /** Confirma uma lista de itens: pagamento vira "pago"; dívida quitada sai da lista. */
+  function confirmar(itens, msg) {
+    const c = {}
+    for (const i of itens) {
+      if (i.tipo === 'jogo') c[`jogos/${i.data}/pagamentos/${i.jogador}/status`] = 'pago'
+      else c[`devedores/${i.chave}`] = null
+    }
+    salvar(c, msg || `${nomeDe(db, itens[0].jogador)} confirmado ✓`)
   }
 
   function recusar(i) {
-    if (!confirm(`Recusar o pagamento de ${nomeDe(db, i.jogador)} (${formatarData(i.data)})?`)) return
     salvar(
       i.tipo === 'jogo'
         ? { [`jogos/${i.data}/pagamentos/${i.jogador}`]: null }
@@ -227,81 +259,184 @@ function Pendentes({ db, salvar }) {
     )
   }
 
+  const confirmarTodos = () => confirmar(pendentes, `${pendentes.length} pagamentos confirmados ✓`)
+
   return (
-    <section className="card">
-      <h2>Confirmar pagamentos ({itens.length})</h2>
-      <ul className="lista">
-        {itens.map((i) => (
-          <li key={`${i.tipo}-${i.jogador}-${i.data}`} className="item">
-            <div className="linha">
-              <span>
-                <b>{nomeDe(db, i.jogador)}</b> · {formatarData(i.data)} · {brl(i.valor)}
-                {i.tipo === 'divida' && <small className="tag devendo">dívida</small>}
-              </span>
-            </div>
-            {i.pagoPor !== i.jogador && <small className="muted">pago por {nomeDe(db, i.pagoPor)}</small>}
-            <div className="acoes">
-              <button className="btn pequeno" onClick={() => confirmar(i)}>
-                Confirmar
-              </button>
-              <button className="btn pequeno perigo" onClick={() => recusar(i)}>
-                Recusar
-              </button>
-            </div>
-          </li>
-        ))}
-        {itens.length === 0 && <li className="muted">Nada pendente. 🎉</li>}
-      </ul>
-    </section>
+    <div className="tela">
+      {jogoHoje && !novo ? (
+        <section className="card">
+          <span className="rotulo">Jogo de hoje</span>
+          <div className="linha">
+            <h2>{dataCurta(jogoHoje)}</h2>
+            <span className="grana pequena">{brl(db.jogos[jogoHoje].valor)}</span>
+          </div>
+          <Progresso jogo={db.jogos[jogoHoje]} />
+          <Compartilhar data={jogoHoje} valor={db.jogos[jogoHoje].valor} />
+          <button className="atalho" onClick={() => abrirJogo(jogoHoje)}>
+            <span>📝</span>
+            <span className="cresce">Times e placar</span>
+            {!temTimes(db.jogos[jogoHoje]) && <span className="alerta">definir</span>}
+            <span className="seta">›</span>
+          </button>
+          <button className="link" onClick={() => setNovo(true)}>
+            + Criar jogo em outra data
+          </button>
+        </section>
+      ) : (
+        <CriarJogo
+          db={db}
+          adminId={adminId}
+          salvar={salvar}
+          avisar={avisar}
+          valorSugerido={db.jogos?.[ultimo]?.valor}
+          onCriado={() => setNovo(false)}
+          cancelar={jogoHoje ? () => setNovo(false) : null}
+        />
+      )}
+
+      <section className="card">
+        <div className="linha">
+          <h3>Para confirmar</h3>
+          {pendentes.length > 1 && (
+            <BotaoConfirmar className="btn suave pequeno" confirmar="Confirmar todos?" onConfirmar={confirmarTodos}>
+              Confirmar todos
+            </BotaoConfirmar>
+          )}
+        </div>
+        {pendentes.length === 0 ? (
+          <p className="muted pequeno">Nada pendente 🎉</p>
+        ) : (
+          <ul className="lista">
+            {agruparPorJogador(pendentes).map(([id, itens]) => (
+              <li key={id}>
+                <details className="sanfona">
+                  <summary className="linha-item">
+                    <Avatar nome={nomeDe(db, id)} />
+                    <span className="cresce">
+                      <b>{nomeDe(db, id)}</b>
+                      <small className="muted bloco">
+                        {brl(soma(itens))} · {itens.length > 1 ? `${itens.length} itens` : rotuloItem(itens[0])}
+                      </small>
+                    </span>
+                    <button
+                      className="redondo sim"
+                      aria-label="Confirmar"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        confirmar(itens)
+                      }}
+                    >
+                      ✓
+                    </button>
+                  </summary>
+                  <ul className="lista recuo">
+                    {itens.map((i) => (
+                      <li key={i.uid} className="linha-item">
+                        <span className="cresce pequeno">
+                          {rotuloItem(i)} · {brl(i.valor)}
+                          {i.pagoPor !== i.jogador && <small className="muted bloco">pago por {nomeDe(db, i.pagoPor)}</small>}
+                        </span>
+                        <BotaoConfirmar className="btn perigo pequeno" confirmar="Recusar?" onConfirmar={() => recusar(i)}>
+                          Recusar
+                        </BotaoConfirmar>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   )
 }
 
-function JogosDoMes({ db, salvar, avisar }) {
-  const [aberto, setAberto] = useState(null)
+function CriarJogo({ db, adminId, salvar, avisar, valorSugerido, onCriado, cancelar }) {
+  const [data, setData] = useState(hoje())
+  const [valor, setValor] = useState(valorParaCampo(valorSugerido))
+
+  async function criar(e) {
+    e.preventDefault()
+    const v = lerValor(valor)
+    if (!(v > 0)) return avisar('Informe o valor do jogo.')
+    if (db.jogos?.[data]) return avisar('Já existe jogo nesse dia.')
+    const ok = await salvar(
+      {
+        [`jogos/${data}/valor`]: v,
+        // o admin sempre começa como pago
+        [`jogos/${data}/pagamentos/${adminId}`]: { pagoPor: adminId, status: 'pago', em: Date.now() },
+      },
+      'Jogo criado! Agora é só mandar o link.',
+    )
+    if (ok) onCriado(data)
+  }
+
+  return (
+    <form className="card" onSubmit={criar}>
+      <h2>Novo jogo</h2>
+      <div className="campos">
+        <label>
+          Data
+          <input type="date" value={data} min={`${mesCorrente()}-01`} onChange={(e) => setData(e.target.value)} required />
+        </label>
+        <label>
+          Valor por pessoa
+          <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="R$ 0,00" required />
+        </label>
+      </div>
+      <button className="btn grande largo">Criar jogo</button>
+      {cancelar && (
+        <button type="button" className="link" onClick={cancelar}>
+          Cancelar
+        </button>
+      )}
+    </form>
+  )
+}
+
+/* ------------------------------ Jogos ------------------------------ */
+
+function ListaJogos({ db, abrirJogo }) {
   const datas = datasDosJogos(db)
   const resumos = datas.map((d) => resumoJogo(db.jogos[d]))
-  const recebido = resumos.reduce((s, r) => s + r.recebido, 0)
-  const pendente = resumos.reduce((s, r) => s + r.pendente, 0)
 
   return (
-    <section className="card">
-      <h2>Jogos do mês</h2>
-      <p className="muted">
-        Recebido: <b>{brl(recebido)}</b> · Pendente: <b>{brl(pendente)}</b>
-      </p>
-      <ul className="lista">
-        {datas.map((d, i) => {
-          const jogo = db.jogos[d]
-          const r = resumos[i]
-          return (
-            <li key={d} className="item">
-              <div className="linha">
-                <b>
-                  {formatarData(d)} · {brl(jogo.valor)}
-                </b>
-                <button className="btn pequeno secundario" onClick={() => setAberto(aberto === d ? null : d)}>
-                  {aberto === d ? 'Fechar' : 'Editar'}
-                </button>
-              </div>
-              <small className="muted">
-                {r.pagos}/{r.pessoas} pagos · recebido {brl(r.recebido)} · pendente {brl(r.pendente)}
-              </small>
-              {!temTimes(jogo) && <small className="alerta">⚠️ Times não definidos</small>}
-              {aberto === d ? (
-                <EditarJogo db={db} data={d} jogo={jogo} salvar={salvar} avisar={avisar} fechar={() => setAberto(null)} />
-              ) : (
-                <LinkDoDia data={d} valor={jogo.valor} avisar={avisar} />
-              )}
+    <div className="tela">
+      <div className="stats">
+        <div className="stat">
+          <span className="rotulo">Recebido no mês</span>
+          <strong className="pago-txt">{brl(resumos.reduce((s, r) => s + r.recebido, 0))}</strong>
+        </div>
+        <div className="stat">
+          <span className="rotulo">Em aberto</span>
+          <strong className="devendo-txt">{brl(resumos.reduce((s, r) => s + r.pendente, 0))}</strong>
+        </div>
+      </div>
+
+      {datas.length === 0 ? (
+        <Vazio icone="📅" titulo="Nenhum jogo neste mês">Crie um jogo na aba Início.</Vazio>
+      ) : (
+        <ul className="lista cartoes">
+          {datas.map((d) => (
+            <li key={d}>
+              <button className="card cartao-jogo" onClick={() => abrirJogo(d)}>
+                <div className="linha">
+                  <b>{dataCurta(d)}</b>
+                  <span className="num">{brl(db.jogos[d].valor)}</span>
+                </div>
+                <Progresso jogo={db.jogos[d]} />
+                {!temTimes(db.jogos[d]) && <span className="alerta">⚠️ Times não definidos</span>}
+              </button>
             </li>
-          )
-        })}
-        {datas.length === 0 && <li className="muted">Nenhum jogo neste mês.</li>}
-      </ul>
-    </section>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
-function EditarJogo({ db, data, jogo, salvar, avisar, fechar }) {
+function EditarJogo({ db, data, jogo, salvar, avisar, voltar }) {
   const [valor, setValor] = useState(valorParaCampo(jogo.valor))
   const [placarA, setPlacarA] = useState(jogo.placar?.A ?? '')
   const [placarB, setPlacarB] = useState(jogo.placar?.B ?? '')
@@ -311,19 +446,22 @@ function EditarJogo({ db, data, jogo, salvar, avisar, fechar }) {
   const pagaramNoDia = Object.keys(jogo.pagamentos || {})
 
   function salvarDados() {
-    const v = Number(String(valor).replace(',', '.'))
+    const v = lerValor(valor)
     if (!(v > 0)) return avisar('Valor inválido.')
     const num = (x) => (x === '' ? null : Number(x))
     salvar(
-      { [`${base}/valor`]: v, [`${base}/placar`]: placarA === '' && placarB === '' ? null : { A: num(placarA), B: num(placarB) } },
-      'Jogo atualizado',
+      {
+        [`${base}/valor`]: v,
+        [`${base}/placar`]: placarA === '' && placarB === '' ? null : { A: num(placarA), B: num(placarB) },
+      },
+      'Salvo ✓',
     )
   }
 
   const colocar = (t, id) => salvar({ [`${base}/times/${t}`]: [...(t === 'A' ? A : B), id] })
   const tirar = (t, id) => salvar({ [`${base}/times/${t}`]: (t === 'A' ? A : B).filter((x) => x !== id) })
 
-  async function cadastrarNoTime(nome) {
+  async function cadastrar(nome) {
     try {
       const j = await criarJogador(nome)
       avisar(`${j.nome} cadastrado. Escolha o time.`)
@@ -340,252 +478,318 @@ function EditarJogo({ db, data, jogo, salvar, avisar, fechar }) {
     )
   }
 
-  function apagar() {
-    if (confirm(`Apagar o jogo de ${formatarData(data)} e todos os pagamentos dele?`)) {
-      salvar({ [base]: null }, 'Jogo apagado')
-      fechar()
-    }
+  async function apagar() {
+    if (await salvar({ [base]: null }, 'Jogo apagado')) voltar()
   }
 
+  const placar = (v, set) => (
+    <input
+      className="placar-input"
+      inputMode="numeric"
+      value={v}
+      placeholder="–"
+      onChange={(e) => set(e.target.value.replace(/\D/g, '').slice(0, 2))}
+    />
+  )
+
   return (
-    <div className="sub">
-      <div className="campos">
+    <div className="tela">
+      <button className="voltar" onClick={voltar}>
+        ‹ Jogos
+      </button>
+      <h1>{dataCurta(data)}</h1>
+      <Compartilhar data={data} valor={jogo.valor} />
+
+      <section className="card">
+        <div className="placar-grande editavel">
+          <div>
+            <span>Time A</span>
+            {placar(placarA, setPlacarA)}
+          </div>
+          <span className="x">×</span>
+          <div>
+            <span>Time B</span>
+            {placar(placarB, setPlacarB)}
+          </div>
+        </div>
         <label>
-          Valor
+          Valor por pessoa
           <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
         </label>
-        <label>
-          Placar A
-          <input inputMode="numeric" value={placarA} onChange={(e) => setPlacarA(e.target.value.replace(/\D/g, ''))} />
-        </label>
-        <label>
-          Placar B
-          <input inputMode="numeric" value={placarB} onChange={(e) => setPlacarB(e.target.value.replace(/\D/g, ''))} />
-        </label>
-      </div>
-      <button className="btn" onClick={salvarDados}>
-        Salvar valor e placar
-      </button>
+        <button className="btn largo" onClick={salvarDados}>
+          Salvar placar e valor
+        </button>
+      </section>
 
-      <h4>Times (só quem jogou)</h4>
-      <div className="times">
-        {[
-          ['A', A],
-          ['B', B],
-        ].map(([t, lista]) => (
-          <div key={t} className="time">
-            <div className="placar">Time {t}</div>
-            <ul>
-              {lista.map((id) => (
-                <li key={id}>
-                  {nomeDe(db, id)}{' '}
-                  <button className="link" onClick={() => tirar(t, id)} aria-label="Tirar do time">
-                    ✕
+      <section className="card">
+        <h3>Times · só quem jogou</h3>
+        <div className="times editavel">
+          {[
+            ['A', A],
+            ['B', B],
+          ].map(([t, lista]) => (
+            <div key={t}>
+              <span className="rotulo">Time {t}</span>
+              <div className="chips">
+                {lista.map((id) => (
+                  <button key={id} className="chip" onClick={() => tirar(t, id)} aria-label={`Tirar ${nomeDe(db, id)}`}>
+                    {nomeDe(db, id)} <span>✕</span>
                   </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-      <BuscaJogadores
-        db={db}
-        excluir={[...A, ...B]}
-        primeiro={pagaramNoDia}
-        onCriar={cadastrarNoTime}
-        placeholder="Adicionar jogador ao time…"
-        acao={(j) => (
-          <div className="item linha">
-            <span>
-              {j.nome} {pagaramNoDia.includes(j.id) && <small className="muted">· registrou pagamento</small>}
-            </span>
-            <span className="acoes">
-              <button className="btn pequeno" onClick={() => colocar('A', j.id)}>
+                ))}
+                {lista.length === 0 && <span className="muted pequeno">ninguém</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+        <BuscaJogadores
+          db={db}
+          excluir={[...A, ...B]}
+          primeiro={pagaramNoDia}
+          limite={8}
+          onCriar={cadastrar}
+          placeholder="Adicionar jogador"
+          detalhe={(j) => pagaramNoDia.includes(j.id) && <small className="muted bloco">registrou pagamento</small>}
+          acao={(j) => (
+            <span className="dupla-mini">
+              <button className="btn suave pequeno" onClick={() => colocar('A', j.id)}>
                 A
               </button>
-              <button className="btn pequeno" onClick={() => colocar('B', j.id)}>
+              <button className="btn suave pequeno" onClick={() => colocar('B', j.id)}>
                 B
               </button>
             </span>
-          </div>
-        )}
-      />
+          )}
+        />
+      </section>
 
-      <h4>Pagamentos</h4>
-      <ul className="lista">
-        {participantes(jogo).map((id) => {
-          const st = statusNoJogo(jogo, id)
-          return (
-            <li key={id} className="item linha">
-              <span>
-                {nomeDe(db, id)} <Tag status={st} />
-              </span>
-              <span className="acoes">
+      <section className="card">
+        <h3>Pagamentos</h3>
+        <ul className="lista">
+          {participantes(jogo).map((id) => {
+            const st = statusNoJogo(jogo, id)
+            return (
+              <li key={id} className="linha-item">
+                <Avatar nome={nomeDe(db, id)} pequeno />
+                <span className="cresce">
+                  {nomeDe(db, id)}
+                  <span className="bloco">
+                    <Status status={st} />
+                  </span>
+                </span>
                 {st !== 'pago' && (
-                  <button className="btn pequeno" onClick={() => marcarPago(id)}>
+                  <button className="btn suave pequeno" onClick={() => marcarPago(id)}>
                     Marcar pago
                   </button>
                 )}
                 {jogo.pagamentos?.[id] && (
-                  <button
-                    className="btn pequeno perigo"
-                    onClick={() => salvar({ [`${base}/pagamentos/${id}`]: null }, 'Pagamento removido')}
+                  <BotaoConfirmar
+                    className="btn perigo pequeno"
+                    confirmar="Remover?"
+                    onConfirmar={() => salvar({ [`${base}/pagamentos/${id}`]: null }, 'Pagamento removido')}
                   >
-                    Remover
-                  </button>
+                    ✕
+                  </BotaoConfirmar>
                 )}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
 
-      <button className="btn perigo" onClick={apagar}>
+      <BotaoConfirmar className="btn perigo largo" confirmar="Toque de novo para apagar" onConfirmar={apagar}>
         Apagar jogo
-      </button>
+      </BotaoConfirmar>
     </div>
   )
 }
 
-function Devedores({ db, salvar }) {
-  const porJogador = {}
-  for (const d of listaDividas(db)) (porJogador[d.jogador] ||= []).push(d)
-  const grupos = Object.entries(porJogador).sort((a, b) => nomeDe(db, a[0]).localeCompare(nomeDe(db, b[0])))
-  const total = listaDividas(db).reduce((s, d) => s + Number(d.valor), 0)
+/* ------------------------------ Galera ------------------------------ */
 
-  function quitar(d) {
-    if (confirm(`Quitar a dívida de ${nomeDe(db, d.jogador)} (${formatarData(d.data)}, ${brl(d.valor)})?`)) {
-      salvar({ [`devedores/${d.chave}`]: null }, 'Dívida quitada')
-    }
-  }
+function Devedores({ db, salvar }) {
+  const todas = listaDividas(db)
+  const porJogador = {}
+  for (const d of todas) (porJogador[d.jogador] ||= []).push(d)
+  const grupos = Object.entries(porJogador).sort((a, b) => nomeDe(db, a[0]).localeCompare(nomeDe(db, b[0])))
+  const total = todas.reduce((s, d) => s + Number(d.valor), 0)
 
   return (
     <section className="card">
       <div className="linha">
-        <h2>Devedores</h2>
-        {total > 0 && <span className="valor devendo">{brl(total)}</span>}
+        <h3>Devedores</h3>
+        {total > 0 && <span className="num devendo">{brl(total)}</span>}
       </div>
-      {grupos.length === 0 && <p className="muted">Ninguém devendo.</p>}
-      {grupos.map(([id, dividas]) => (
-        <details key={id} className="item">
-          <summary className="linha">
-            <b>{nomeDe(db, id)}</b>
-            <span>{brl(dividas.reduce((s, d) => s + Number(d.valor), 0))}</span>
-          </summary>
-          <ul className="lista">
-            {dividas.map((d) => (
-              <li key={d.chave} className="linha">
-                <span>
-                  {formatarData(d.data)} · {brl(d.valor)} <Tag status={d.status} />
+      {grupos.length === 0 && <p className="muted pequeno">Ninguém devendo 🎉</p>}
+      <ul className="lista">
+        {grupos.map(([id, dividas]) => (
+          <li key={id}>
+            <details className="sanfona">
+              <summary className="linha-item">
+                <Avatar nome={nomeDe(db, id)} />
+                <span className="cresce">
+                  {nomeDe(db, id)}
+                  <small className="muted bloco">
+                    {dividas.length} {dividas.length > 1 ? 'pendências' : 'pendência'}
+                  </small>
                 </span>
-                <button className="btn pequeno" onClick={() => quitar(d)}>
-                  Quitar
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      ))}
+                <span className="num devendo">{brl(dividas.reduce((s, d) => s + Number(d.valor), 0))}</span>
+              </summary>
+              <ul className="lista recuo">
+                {dividas.map((d) => (
+                  <li key={d.chave} className="linha-item">
+                    <span className="cresce">
+                      {dataCurta(d.data)} · {brl(d.valor)} <Status status={d.status} ponto />
+                    </span>
+                    <BotaoConfirmar
+                      className="btn suave pequeno"
+                      confirmar="Quitar?"
+                      onConfirmar={() => salvar({ [`devedores/${d.chave}`]: null }, 'Dívida quitada ✓')}
+                    >
+                      Quitar
+                    </BotaoConfirmar>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
 
 function Jogadores({ db, salvar, avisar }) {
-  const [removendo, setRemovendo] = useState(null)
+  const [editando, setEditando] = useState(null) // { id, nome }
+  const [mesclando, setMesclando] = useState(null) // jogador a remover que tem registros
   const [destino, setDestino] = useState('')
   const jogadores = listaJogadores(db)
 
-  function renomear(j) {
-    const nome = prompt('Novo nome:', j.nome)?.trim().slice(0, 30)
-    if (nome && nome !== j.nome) salvar({ [`jogadores/${j.id}/nome`]: nome }, 'Nome atualizado')
+  function salvarNome() {
+    const nome = editando.nome.trim().slice(0, 30)
+    if (nome) salvar({ [`jogadores/${editando.id}/nome`]: nome }, 'Nome atualizado')
+    setEditando(null)
   }
 
   function remover(j) {
-    const c = calcularMesclagem(db, j.id, '__ninguem__')
-    const temRegistros = Object.keys(c).length > 1
-    if (!temRegistros) {
-      if (confirm(`Remover ${j.nome}?`)) salvar({ [`jogadores/${j.id}`]: null }, 'Jogador removido')
-    } else {
-      setRemovendo(j)
+    const temRegistros = Object.keys(calcularMesclagem(db, j.id, '__ninguem__')).length > 1
+    if (temRegistros) {
+      setMesclando(j)
       setDestino('')
+    } else {
+      salvar({ [`jogadores/${j.id}`]: null }, 'Jogador removido')
     }
   }
 
   function mesclar() {
-    if (!destino) return avisar('Escolha para quem transferir.')
-    salvar(calcularMesclagem(db, removendo.id, destino), `${removendo.nome} mesclado em ${nomeDe(db, destino)}`)
-    setRemovendo(null)
+    if (!destino) return avisar('Escolha o nome que fica.')
+    salvar(calcularMesclagem(db, mesclando.id, destino), `${mesclando.nome} juntado com ${nomeDe(db, destino)}`)
+    setMesclando(null)
   }
 
   return (
-    <details className="card">
-      <summary>
-        <h2>Jogadores ({jogadores.length})</h2>
-      </summary>
-      {removendo && (
-        <div className="sub">
+    <section className="card">
+      <h3>Jogadores · {jogadores.length}</h3>
+      {mesclando && (
+        <div className="aviso-bloco">
           <p>
-            <b>{removendo.nome}</b> tem pagamentos/dívidas/times. Transferir tudo para (duplicado):
+            <b>{mesclando.nome}</b> tem pagamentos ou dívidas. É um nome repetido? Escolha o nome que fica, e tudo passa para ele:
           </p>
           <select value={destino} onChange={(e) => setDestino(e.target.value)}>
             <option value="">Escolha…</option>
             {jogadores
-              .filter((j) => j.id !== removendo.id)
+              .filter((j) => j.id !== mesclando.id)
               .map((j) => (
                 <option key={j.id} value={j.id}>
                   {j.nome}
                 </option>
               ))}
           </select>
-          <div className="acoes">
-            <button className="btn pequeno perigo" onClick={mesclar}>
-              Mesclar e remover
-            </button>
-            <button className="btn pequeno secundario" onClick={() => setRemovendo(null)}>
+          <div className="dupla">
+            <button className="btn suave" onClick={() => setMesclando(null)}>
               Cancelar
+            </button>
+            <button className="btn perigo" onClick={mesclar}>
+              Juntar e remover
             </button>
           </div>
         </div>
       )}
       <ul className="lista">
         {jogadores.map((j) => (
-          <li key={j.id} className="item linha">
-            <span>{j.nome}</span>
-            <span className="acoes">
-              <button className="btn pequeno secundario" onClick={() => renomear(j)}>
-                Renomear
-              </button>
-              <button className="btn pequeno perigo" onClick={() => remover(j)}>
-                Remover
-              </button>
-            </span>
+          <li key={j.id} className="linha-item">
+            <Avatar nome={j.nome} pequeno />
+            {editando?.id === j.id ? (
+              <>
+                <input
+                  className="cresce"
+                  value={editando.nome}
+                  autoFocus
+                  maxLength={30}
+                  onChange={(e) => setEditando({ ...editando, nome: e.target.value })}
+                  onKeyDown={(e) => e.key === 'Enter' && salvarNome()}
+                />
+                <button className="redondo sim" onClick={salvarNome} aria-label="Salvar">
+                  ✓
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="cresce">{j.nome}</span>
+                <button className="btn suave pequeno" onClick={() => setEditando({ id: j.id, nome: j.nome })}>
+                  Editar
+                </button>
+                <BotaoConfirmar className="btn perigo pequeno" confirmar="Remover?" onConfirmar={() => remover(j)}>
+                  ✕
+                </BotaoConfirmar>
+              </>
+            )}
           </li>
         ))}
       </ul>
-    </details>
+    </section>
   )
 }
 
-function Configuracoes({ db, salvar }) {
+/* ------------------------------ Ajustes ------------------------------ */
+
+function Ajustes({ db, salvar }) {
   const [pix, setPix] = useState(db.config?.chavePix || '')
   return (
-    <details className="card">
-      <summary>
-        <h2>Configurações</h2>
-      </summary>
-      <label>
-        Chave PIX
-        <input value={pix} onChange={(e) => setPix(e.target.value)} placeholder="CPF, e-mail, celular ou aleatória" />
-      </label>
-      <button className="btn" onClick={() => salvar({ 'config/chavePix': pix.trim() }, 'Chave PIX salva')}>
-        Salvar
-      </button>
-      <p className="muted pequeno">
-        Seu jogador: <b>{nomeDe(db, db.config?.adminJogadorId)}</b>{' '}
-        <button className="link" onClick={() => salvar({ 'config/adminJogadorId': null })}>
-          trocar
+    <div className="tela">
+      <section className="card">
+        <label>
+          Chave PIX
+          <input value={pix} onChange={(e) => setPix(e.target.value)} placeholder="CPF, e-mail, celular ou aleatória" />
+        </label>
+        <button className="btn largo" onClick={() => salvar({ 'config/chavePix': pix.trim() }, 'Chave PIX salva ✓')}>
+          Salvar
         </button>
-      </p>
-    </details>
+      </section>
+
+      <section className="card">
+        <div className="linha-item">
+          <Avatar nome={nomeDe(db, db.config?.adminJogadorId)} />
+          <span className="cresce">
+            {nomeDe(db, db.config?.adminJogadorId)}
+            <small className="muted bloco">Seu nome de jogador</small>
+          </span>
+          <button className="btn suave pequeno" onClick={() => salvar({ 'config/adminJogadorId': null })}>
+            Trocar
+          </button>
+        </div>
+      </section>
+
+      <div className="atalhos">
+        <a className="atalho" href="#/">
+          <span>👀</span>
+          <span className="cresce">Ver o site como jogador</span>
+          <span className="seta">›</span>
+        </a>
+        <button className="atalho" onClick={sairAdmin}>
+          <span>🚪</span>
+          <span className="cresce">Sair do admin</span>
+          <span className="seta">›</span>
+        </button>
+      </div>
+    </div>
   )
 }

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { configurado, ouvirBanco } from './firebase'
+import { Avatar, Sheet, Vazio } from './components'
+import { datasDosJogos, hoje } from './data'
 import Identificar from './screens/Identificar'
+import Pagar from './screens/Pagar'
 import Jogo from './screens/Jogo'
 import Admin from './screens/Admin'
 
@@ -11,7 +14,7 @@ function lerRota() {
   const h = location.hash.replace(/^#\/?/, '')
   if (h === 'admin') return { tela: 'admin' }
   const m = h.match(/^dia\/(\d{4}-\d{2}-\d{2})$/)
-  return { tela: 'jogo', dia: m ? m[1] : null }
+  return { tela: 'jogador', dia: m ? m[1] : null }
 }
 
 function lerEu() {
@@ -28,6 +31,8 @@ export default function App() {
   const [erro, setErro] = useState(null)
   const [demorando, setDemorando] = useState(false)
   const [eu, setEuEstado] = useState(lerEu)
+  const [aba, setAba] = useState('pagar')
+  const [perfil, setPerfil] = useState(false)
   const [aviso, setAviso] = useState(null)
   const timer = useRef()
 
@@ -58,7 +63,7 @@ export default function App() {
   const avisar = useCallback((msg) => {
     setAviso(msg)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => setAviso(null), 3500)
+    timer.current = setTimeout(() => setAviso(null), 3000)
   }, [])
 
   const setEu = useCallback((j) => {
@@ -67,44 +72,102 @@ export default function App() {
     setEuEstado(j)
   }, [])
 
+  const fecharPerfil = useCallback(() => setPerfil(false), [])
+
   // Usa sempre o nome atual do banco; se o jogador foi removido, pede identificação de novo.
   const euAtual = eu && db?.jogadores?.[eu.id] ? { id: eu.id, nome: db.jogadores[eu.id].nome } : null
+  const admin = rota.tela === 'admin'
 
   let conteudo
   if (!configurado) {
     conteudo = (
-      <div className="card">
-        <h2>Configuração pendente</h2>
-        <p>Crie o arquivo <code>.env</code> com os dados do Firebase (veja o README).</p>
-      </div>
+      <Vazio icone="⚙️" titulo="Configuração pendente">
+        Crie o arquivo <code>.env</code> com os dados do Firebase (veja o README).
+      </Vazio>
     )
   } else if (erro) {
-    conteudo = (
-      <div className="card erro">
-        <h2>Erro ao carregar</h2>
-        <p>{erro}</p>
-      </div>
-    )
+    conteudo = <Vazio icone="⚠️" titulo="Não deu para carregar">{erro}</Vazio>
   } else if (!db) {
     conteudo = (
-      <p className="centro muted">{demorando ? 'Sem conexão? Verifique sua internet…' : 'Carregando…'}</p>
+      <div className="carregando">
+        <span className="bola">⚽</span>
+        <p className="muted">{demorando ? 'Sem conexão? Verifique sua internet.' : 'Carregando…'}</p>
+      </div>
     )
-  } else if (rota.tela === 'admin') {
+  } else if (admin) {
     conteudo = <Admin db={db} avisar={avisar} setEu={setEu} />
   } else if (!euAtual) {
     conteudo = <Identificar db={db} onEu={setEu} avisar={avisar} />
   } else {
-    conteudo = <Jogo db={db} eu={euAtual} dia={rota.dia} avisar={avisar} trocarEu={() => setEu(null)} />
+    // dia em foco: o do link; sem link, o jogo de hoje (se houver)
+    const diaFoco = rota.dia || (db.jogos?.[hoje()] ? hoje() : null)
+    conteudo = (
+      <>
+        <div className="abas" role="tablist">
+          {[
+            ['pagar', 'Pagar'],
+            ['jogo', 'Jogo'],
+          ].map(([id, rotulo]) => (
+            <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? 'ativa' : ''} onClick={() => setAba(id)}>
+              {rotulo}
+            </button>
+          ))}
+        </div>
+        {aba === 'pagar' ? (
+          <Pagar db={db} eu={euAtual} diaFoco={diaFoco} avisar={avisar} verJogo={() => setAba('jogo')} />
+        ) : (
+          <Jogo db={db} eu={euAtual} diaInicial={rota.dia || datasDosJogos(db)[0]} />
+        )}
+      </>
+    )
   }
 
   return (
     <>
       <header className="topo">
-        <a href="#/" className="marca">⚽ Futebol</a>
-        {rota.tela === 'admin' ? <span className="selo">admin</span> : euAtual && <span>{euAtual.nome}</span>}
+        <a href="#/" className="marca">
+          <span>⚽</span> Futebol
+        </a>
+        {admin ? (
+          <span className="selo">Admin</span>
+        ) : (
+          euAtual && (
+            <button className="perfil" onClick={() => setPerfil(true)} aria-label="Perfil">
+              <Avatar nome={euAtual.nome} pequeno />
+            </button>
+          )
+        )}
       </header>
-      <main>{conteudo}</main>
-      {aviso && <div className="aviso" role="status">{aviso}</div>}
+
+      <main className={admin ? 'com-tabbar' : ''}>{conteudo}</main>
+
+      {perfil && euAtual && (
+        <Sheet titulo="Perfil" onFechar={fecharPerfil}>
+          <div className="perfil-info">
+            <Avatar nome={euAtual.nome} />
+            <div>
+              <b>{euAtual.nome}</b>
+              <p className="muted pequeno">Salvo neste aparelho</p>
+            </div>
+          </div>
+          <button
+            className="btn suave largo"
+            onClick={() => {
+              setPerfil(false)
+              setEu(null)
+            }}
+          >
+            Não sou eu · trocar
+          </button>
+        </Sheet>
+      )}
+
+      {aviso && (
+        <div className={admin ? 'aviso alto' : 'aviso'} role="status">
+          {aviso}
+        </div>
+      )}
     </>
   )
 }
+

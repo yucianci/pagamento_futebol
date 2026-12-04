@@ -1,56 +1,194 @@
 // Componentes pequenos reaproveitados pelas telas.
-import { useState } from 'react'
-import { listaJogadores } from './data'
+import { useEffect, useRef, useState } from 'react'
+import { copiar, iniciais, listaJogadores, matiz } from './data'
 
 const normalizar = (s) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
-const ROTULOS = {
-  pago: 'Pago',
-  pendente: 'Pendente',
-  devendo: 'Não pagou',
+const ROTULOS = { pago: 'Pago', pendente: 'Pendente', devendo: 'Em aberto' }
+
+/** Bolinha colorida + texto do status. */
+export function Status({ status, ponto }) {
+  if (!status) return null
+  return (
+    <span className={`status ${status}`}>
+      <i />
+      {!ponto && ROTULOS[status]}
+    </span>
+  )
 }
 
-export function Tag({ status }) {
-  if (!status) return null
-  return <span className={`tag ${status}`}>{ROTULOS[status]}</span>
+export function Avatar({ nome, pequeno }) {
+  return (
+    <span className={pequeno ? 'avatar pequeno' : 'avatar'} style={{ '--h': matiz(nome) }} aria-hidden>
+      {iniciais(nome)}
+    </span>
+  )
+}
+
+/** Botão que copia um texto e mostra "Copiado ✓" por 2 segundos. */
+export function BotaoCopiar({ texto, rotulo = 'Copiar', className = 'btn suave pequeno' }) {
+  const [ok, setOk] = useState(false)
+  return (
+    <button
+      className={className}
+      onClick={async () => {
+        await copiar(texto)
+        setOk(true)
+        setTimeout(() => setOk(false), 2000)
+      }}
+    >
+      {ok ? 'Copiado ✓' : rotulo}
+    </button>
+  )
+}
+
+/**
+ * Confirmação em dois toques, sem janela extra:
+ * o 1º toque troca o texto para `confirmar`, o 2º (em até 4 s) executa.
+ */
+export function BotaoConfirmar({ children, confirmar = 'Toque para confirmar', onConfirmar, className = 'btn', disabled }) {
+  const [armado, setArmado] = useState(false)
+  const t = useRef()
+  useEffect(() => () => clearTimeout(t.current), [])
+  return (
+    <button
+      className={`${className}${armado ? ' armado' : ''}`}
+      disabled={disabled}
+      onClick={() => {
+        if (armado) {
+          clearTimeout(t.current)
+          setArmado(false)
+          onConfirmar()
+        } else {
+          setArmado(true)
+          t.current = setTimeout(() => setArmado(false), 4000)
+        }
+      }}
+    >
+      {armado ? confirmar : children}
+    </button>
+  )
+}
+
+/** Painel que sobe de baixo da tela (para ações secundárias). */
+export function Sheet({ titulo, onFechar, children, rodape }) {
+  useEffect(() => {
+    const esc = (e) => e.key === 'Escape' && onFechar()
+    document.addEventListener('keydown', esc)
+    document.body.classList.add('travado')
+    return () => {
+      document.removeEventListener('keydown', esc)
+      document.body.classList.remove('travado')
+    }
+  }, [onFechar])
+  return (
+    <div className="sheet-fundo" onClick={onFechar}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-topo">
+          <h2>{titulo}</h2>
+          <button className="fechar" onClick={onFechar} aria-label="Fechar">
+            ✕
+          </button>
+        </div>
+        <div className="sheet-corpo">{children}</div>
+        {rodape && <div className="sheet-rodape">{rodape}</div>}
+      </div>
+    </div>
+  )
 }
 
 /**
  * Lista de jogadores com busca.
- * - acao(jogador): o que renderizar em cada linha
+ * - acao(jogador): conteúdo à direita de cada linha (ou onEscolher para linha clicável)
  * - onCriar(nome): se passado, permite cadastrar o nome digitado
  * - excluir: ids que não aparecem; primeiro: ids que vão para o topo
  */
-export function BuscaJogadores({ db, acao, onCriar, excluir = [], primeiro = [], placeholder = 'Buscar nome…' }) {
+export function BuscaJogadores({
+  db,
+  onEscolher,
+  acao,
+  detalhe,
+  onCriar,
+  excluir = [],
+  primeiro = [],
+  placeholder = 'Buscar nome',
+  autoFocus,
+  limite,
+}) {
   const [q, setQ] = useState('')
   const termo = normalizar(q)
   const todos = listaJogadores(db)
-  const lista = todos
+  let lista = todos
     .filter((j) => !excluir.includes(j.id) && normalizar(j.nome).includes(termo))
     .sort((a, b) => primeiro.includes(b.id) - primeiro.includes(a.id))
+  const total = lista.length
+  if (limite && !termo) lista = lista.slice(0, limite)
   const existe = todos.some((j) => normalizar(j.nome) === termo)
 
   return (
     <div className="busca">
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} maxLength={30} />
+      <input
+        className="campo-busca"
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={placeholder}
+        maxLength={30}
+        autoFocus={autoFocus}
+        enterKeyHint="search"
+      />
       <ul className="lista">
         {lista.map((j) => (
-          <li key={j.id}>{acao(j)}</li>
+          <li key={j.id}>
+            {onEscolher ? (
+              <button className="linha-item" onClick={() => onEscolher(j)}>
+                <Avatar nome={j.nome} />
+                <span className="cresce">{j.nome}</span>
+                {detalhe?.(j)}
+                <span className="seta">›</span>
+              </button>
+            ) : (
+              <div className="linha-item">
+                <Avatar nome={j.nome} />
+                <span className="cresce">
+                  {j.nome}
+                  {detalhe?.(j)}
+                </span>
+                {acao(j)}
+              </div>
+            )}
+          </li>
         ))}
-        {lista.length === 0 && !q && <li className="muted">Ninguém por aqui.</li>}
+        {limite && !termo && total > lista.length && (
+          <li className="dica">+{total - lista.length} pessoas · digite para buscar</li>
+        )}
       </ul>
       {onCriar && termo && !existe && (
         <button
-          className="btn secundario"
+          className="linha-item novo"
           onClick={() => {
             onCriar(q.trim())
             setQ('')
           }}
         >
-          + Cadastrar “{q.trim()}”
+          <span className="avatar mais">+</span>
+          <span className="cresce">
+            Cadastrar <b>{q.trim()}</b>
+          </span>
         </button>
       )}
+    </div>
+  )
+}
+
+/** Estado vazio / informativo centralizado. */
+export function Vazio({ icone, titulo, children }) {
+  return (
+    <div className="vazio">
+      <div className="vazio-icone">{icone}</div>
+      <h2>{titulo}</h2>
+      {children && <p className="muted">{children}</p>}
     </div>
   )
 }
