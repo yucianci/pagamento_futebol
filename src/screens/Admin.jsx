@@ -666,6 +666,7 @@ function Devedores({ db, salvar }) {
 
 function Jogadores({ db, salvar, avisar }) {
   const [editando, setEditando] = useState(null) // { id, nome }
+  const [lote, setLote] = useState(null) // texto do "adicionar vários" (null = fechado)
   const [mesclando, setMesclando] = useState(null) // jogador a remover que tem registros
   const [destino, setDestino] = useState('')
   const jogadores = listaJogadores(db)
@@ -692,9 +693,42 @@ function Jogadores({ db, salvar, avisar }) {
     setMesclando(null)
   }
 
+  /** Cadastra vários nomes de uma vez (um por linha), ignorando os que já existem. */
+  async function adicionarVarios() {
+    const existentes = new Set(jogadores.map((j) => j.nome.toLowerCase()))
+    const nomes = [...new Set(lote.split(/[\n,;]+/).map((n) => n.trim().slice(0, 30)).filter(Boolean))].filter(
+      (n) => !existentes.has(n.toLowerCase()),
+    )
+    if (!nomes.length) return avisar('Nenhum nome novo.')
+    const c = {}
+    for (const nome of nomes) c[`jogadores/${crypto.randomUUID().slice(0, 8)}`] = { nome }
+    if (await salvar(c, `${nomes.length} jogador${nomes.length > 1 ? 'es' : ''} cadastrado${nomes.length > 1 ? 's' : ''} ✓`)) setLote(null)
+  }
+
   return (
     <section className="card">
-      <h3>Jogadores · {jogadores.length}</h3>
+      <div className="linha">
+        <h3>Jogadores · {jogadores.length}</h3>
+        {lote === null && (
+          <button className="btn suave pequeno" onClick={() => setLote('')}>
+            + Adicionar vários
+          </button>
+        )}
+      </div>
+      {lote !== null && (
+        <div className="aviso-bloco neutro">
+          <p>Cole ou digite os nomes, um por linha. Assim a galera só toca no nome na primeira vez, sem digitar.</p>
+          <textarea rows={6} value={lote} onChange={(e) => setLote(e.target.value)} placeholder={'João\nMaria\nPedro'} autoFocus />
+          <div className="dupla">
+            <button className="btn suave" onClick={() => setLote(null)}>
+              Cancelar
+            </button>
+            <button className="btn" onClick={adicionarVarios}>
+              Cadastrar
+            </button>
+          </div>
+        </div>
+      )}
       {mesclando && (
         <div className="aviso-bloco">
           <p>

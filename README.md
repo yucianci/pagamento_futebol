@@ -34,17 +34,22 @@ npm run dev
 
 > Esses valores **não são segredos** (ficam visíveis em qualquer site Firebase). A segurança vem das regras do banco + login do admin.
 
-## 3. Publicar de graça na Vercel
+## 3. Publicar de graça na Netlify
 
 1. Envie o código para um repositório no GitHub (pode ser privado).
-2. Em <https://vercel.com>, entre com o GitHub (plano **Hobby**, gratuito, sem cartão) e clique em **Add New > Project**.
-3. Importe o repositório. A Vercel detecta o Vite sozinha (build `npm run build`, saída `dist`).
-4. Em **Environment Variables**, adicione as 2 variáveis `VITE_FIREBASE_*` com os mesmos valores do `.env` e clique em **Deploy**.
+2. Em <https://app.netlify.com>, clique em **Add new project > Import an existing project** e escolha o repositório.
+3. Build: `npm run build`, pasta de publicação `dist` (a Netlify detecta o Vite sozinha).
+4. Em **Environment variables**, adicione as variáveis `VITE_FIREBASE_*` com os mesmos valores do `.env` e faça o deploy.
+5. Para tirar o selo "Powered by Netlify": **Project configuration > General > Powered by Netlify badge** e desligue.
 
-A cada `git push`, a Vercel publica a nova versão sozinha.
+A cada `git push`, a Netlify publica a nova versão sozinha.
+
+### Entrar como admin
+Abra o endereço do site com `#/admin` no final (ex.: `https://seusite.netlify.app/#/admin`) e entre com o
+e-mail e a senha do usuário criado em **Firebase > Authentication > Users**. O celular guarda o login.
 
 ### Por que é tudo gratuito
-- **Vercel Hobby**: hospeda o site (só arquivos estáticos, sem servidor).
+- **Netlify (plano Free)**: hospeda o site (só arquivos estáticos, sem servidor).
 - **Firebase plano Spark**: gratuito e **sem cartão de crédito**, então não há como gerar cobrança.
   Limites: 1 GB armazenado, 10 GB/mês de download e 100 conexões simultâneas.
   O banco deste site tem poucos KB. Mesmo com 30 jogadores abrindo várias vezes por dia, o uso fica bem abaixo de 1% do limite.

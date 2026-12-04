@@ -1,7 +1,10 @@
 import { BuscaJogadores } from '../components'
 import { criarJogador } from '../firebase'
 
+/** Primeira tela: a pessoa toca no próprio nome (só digita se for nova). */
 export default function Identificar({ db, onEu, avisar }) {
+  const temJogadores = Object.keys(db.jogadores || {}).length > 0
+
   async function novo(nome) {
     try {
       onEu(await criarJogador(nome))
@@ -15,10 +18,18 @@ export default function Identificar({ db, onEu, avisar }) {
       <div className="cabeca">
         <div className="vazio-icone">👋</div>
         <h1>Quem é você?</h1>
-        <p className="muted">Escolha seu nome uma vez. Ele fica salvo neste celular.</p>
+        <p className="muted">
+          {temJogadores ? 'Toque no seu nome.' : 'Digite seu nome para entrar.'} Só precisa fazer isso uma vez neste celular.
+        </p>
       </div>
-      <BuscaJogadores db={db} onCriar={novo} onEscolher={onEu} placeholder="Digite seu nome" />
-      <p className="dica centro">Não achou? Digite seu nome e toque em cadastrar.</p>
+      <BuscaJogadores
+        db={db}
+        onCriar={novo}
+        onEscolher={onEu}
+        placeholder={temJogadores ? 'Buscar nome' : 'Seu nome'}
+        autoFocus={!temJogadores}
+      />
+      {temJogadores && <p className="dica centro">Não está na lista? Digite seu nome e toque em cadastrar.</p>}
     </div>
   )
 }

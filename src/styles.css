@@ -59,12 +59,13 @@ code { background: var(--surface-2); padding: 0 4px; border-radius: 4px; }
 button { font: inherit; color: inherit; }
 /* toque: sem atraso de clique, sem zoom por duplo toque e sem selecionar texto ao segurar */
 button, a, label, summary, .chip { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
-input, select {
+input, select, textarea {
   width: 100%; font: inherit; font-size: 16px; color: var(--text);
   padding: 0.8rem 0.9rem; border: 1px solid var(--line); border-radius: 12px;
   background: var(--surface); outline: none; transition: border-color 0.15s;
 }
-input:focus, select:focus { border-color: var(--accent); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+textarea { resize: vertical; line-height: 1.4; }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
 
 /* ===== Utilitários ===== */
@@ -303,6 +304,7 @@ button.linha-item:active, label.linha-item:active, summary.linha-item:active, .a
 .sanfona summary { list-style: none; }
 .sanfona summary::-webkit-details-marker { display: none; }
 .recuo { padding-left: 3.25rem; }
+.aviso-bloco.neutro { background: var(--surface-2); }
 .aviso-bloco { background: var(--pendente-bg); border-radius: 14px; padding: 0.9rem; display: grid; gap: 0.6rem; font-size: 0.9rem; }
 .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 
