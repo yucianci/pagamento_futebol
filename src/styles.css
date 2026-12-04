@@ -194,16 +194,18 @@ button.linha-item:active, label.linha-item:active, summary.linha-item:active, .a
 @media (prefers-color-scheme: dark) {
   .avatar { background: hsl(var(--h) 30% 22%); color: hsl(var(--h) 60% 80%); }
 }
-/* avatar do admin: dourado com coroa */
+/* avatar do admin: dourado com uma bola no canto */
 .avatar.admin {
   position: relative; background: linear-gradient(135deg, #fde68a, #f59e0b); color: #5b3700;
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #f59e0b;
 }
 .avatar.admin::after {
-  content: '👑'; position: absolute; top: -0.62em; right: -0.42em; font-size: 0.95em;
-  transform: rotate(18deg); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+  content: '⚽'; position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px;
+  display: grid; place-items: center; font-size: 12px; line-height: 1; border-radius: 99px;
+  background: var(--bg); box-shadow: 0 0 0 2px var(--bg);
 }
 .avatar.admin.pequeno { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px #f59e0b; }
+.avatar.admin.pequeno::after { width: 15px; height: 15px; font-size: 10px; right: -4px; bottom: -4px; }
 
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
 .status i { width: 8px; height: 8px; border-radius: 99px; background: currentColor; flex: none; }
@@ -269,7 +271,7 @@ button.linha-item:active, label.linha-item:active, summary.linha-item:active, .a
 .placar-grande .x { font-size: 1.3rem; color: var(--muted); }
 .placar-input { width: 84px; text-align: center; font-size: 2.2rem; font-weight: 800; padding: 0.3rem; }
 .times { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-.times ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; font-size: 0.95rem; }
+.times ul { list-style: none; margin: 0; padding: 0; display: grid; align-content: start; gap: 0.4rem; font-size: 0.95rem; }
 .times li { display: flex; align-items: center; gap: 8px; }
 .times > ul:last-child li { flex-direction: row-reverse; justify-content: flex-start; }
 .times.editavel > div { display: flex; flex-direction: column; gap: 0.4rem; }
@@ -385,3 +387,32 @@ button.linha-item:active, label.linha-item:active, summary.linha-item:active, .a
 }
 
 .link-discreto { display: block; margin: 1.5rem auto 0; padding: 0.75rem; background: none; border: 0; font: inherit; font-size: 0.8rem; color: var(--muted); text-align: center; text-decoration: underline; text-underline-offset: 3px; opacity: 0.8; }
+
+/* goleiros: chip com luva e botão de tirar */
+.chip.duplo { display: inline-flex; align-items: center; padding: 0; cursor: default; }
+.chip.duplo > button { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; padding: 0.4rem 0.35rem; min-height: 34px; }
+.chip.duplo > .luva { padding-left: 0.6rem; font-size: 0.95rem; opacity: 0.3; filter: grayscale(1); }
+.chip.duplo > .luva[aria-pressed='true'] { opacity: 1; filter: none; }
+.chip.duplo > .tirar { color: var(--muted); padding-right: 0.65rem; }
+.chip.duplo.goleiro { background: var(--accent-soft); }
+.chip.duplo > .tirar:active { color: var(--devendo); }
+
+/* tela inicial: ocupa a altura da tela; só a lista de nomes rola, cadastro e admin ficam sempre à vista */
+.boas-vindas.identificar {
+  max-height: calc(100vh - 5.9rem - env(safe-area-inset-top));
+  max-height: calc(100dvh - 5.9rem - env(safe-area-inset-top));
+  padding-top: 1rem; gap: 0.75rem;
+}
+.identificar > * { flex: none; }
+.identificar .busca { flex: 0 1 auto; min-height: 9rem; }
+.busca.rolagem .lista {
+  flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); border-radius: 14px; padding: 0 0.5rem;
+}
+.identificar .link-discreto { margin-top: 0; padding: 0.5rem; }
+@media (max-height: 700px) {
+  .identificar .vazio-icone { display: none; }
+  .identificar .cabeca h1 { font-size: 1.4rem; }
+}
+.btn-cadastrar { margin-top: 0; }
+.luvinha { font-size: 0.85em; line-height: 1; }

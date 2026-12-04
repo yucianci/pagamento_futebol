@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Avatar, Status, Vazio } from '../components'
-import { brl, dataCurta, datasDosJogos, nomeDe, participantes, statusNoJogo, temTimes, timeA, timeB } from '../data'
+import { brl, dataCurta, datasDosJogos, ehGoleiro, nomeDe, participantes, statusNoJogo, temTimes, timeA, timeB } from '../data'
 
 /** Placar, times e quem já pagou de um dia. Só leitura. */
 export default function Jogo({ db, eu, diaInicial }) {
@@ -59,6 +59,7 @@ export default function Jogo({ db, eu, diaInicial }) {
                     {lista.map((id) => (
                       <li key={id}>
                         <Status status={statusNoJogo(jogo, id)} ponto /> {nomeDe(db, id)}
+                        {ehGoleiro(jogo, id) && <span className="luvinha" title="Goleiro">🧤</span>}
                       </li>
                     ))}
                   </ul>
@@ -84,6 +85,7 @@ export default function Jogo({ db, eu, diaInicial }) {
                     <Avatar id={id} nome={nomeDe(db, id)} pequeno />
                     <span className="cresce">
                       {nomeDe(db, id)}
+                      {ehGoleiro(jogo, id) && <span className="luvinha"> 🧤</span>}
                       {p && p.pagoPor !== id && <small className="muted"> · por {nomeDe(db, p.pagoPor)}</small>}
                     </span>
                     <Status status={statusNoJogo(jogo, id)} />

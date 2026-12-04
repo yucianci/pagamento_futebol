@@ -61,6 +61,9 @@ export function listaJogadores(db) {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 }
 
+/** O jogador é goleiro neste jogo? (um por time: jogo.goleiros = { A: id, B: id }) */
+export const ehGoleiro = (jogo, id) => Boolean(id) && (jogo?.goleiros?.A === id || jogo?.goleiros?.B === id)
+
 /** Datas dos jogos, da mais recente para a mais antiga. */
 export function datasDosJogos(db) {
   return Object.keys(db.jogos || {}).sort().reverse()
@@ -146,6 +149,7 @@ export function calcularMesclagem(db, deId, paraId) {
       if (lista.includes(deId)) {
         c[`${base}/times/${t}`] = [...new Set(lista.map((x) => (x === deId ? paraId : x)))]
       }
+      if (jogo.goleiros?.[t] === deId) c[`${base}/goleiros/${t}`] = paraId
     }
     for (const [jid, p] of Object.entries(jogo.pagamentos || {})) {
       const novo = p.pagoPor === deId ? { ...p, pagoPor: paraId } : p

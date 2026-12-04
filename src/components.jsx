@@ -144,6 +144,8 @@ export function BuscaJogadores({
   placeholder = 'Buscar nome',
   autoFocus,
   limite,
+  rolagem,
+  idCampo,
 }) {
   const [q, setQ] = useState('')
   const termo = normalizar(q)
@@ -156,8 +158,9 @@ export function BuscaJogadores({
   const existe = todos.some((j) => normalizar(j.nome) === termo)
 
   return (
-    <div className="busca">
+    <div className={rolagem ? 'busca rolagem' : 'busca'}>
       <input
+        id={idCampo}
         className="campo-busca"
         type="search"
         value={q}

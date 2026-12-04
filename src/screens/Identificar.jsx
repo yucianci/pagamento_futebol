@@ -13,8 +13,15 @@ export default function Identificar({ db, onEu, avisar }) {
     }
   }
 
+  function querCadastrar() {
+    const campo = document.getElementById('campo-nome')
+    campo?.focus()
+    campo?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    avisar('Digite seu nome e toque em “Cadastrar”.')
+  }
+
   return (
-    <div className="boas-vindas">
+    <div className="boas-vindas identificar">
       <div className="cabeca">
         <div className="vazio-icone">👋</div>
         <h1>Quem é você?</h1>
@@ -28,8 +35,14 @@ export default function Identificar({ db, onEu, avisar }) {
         onEscolher={onEu}
         placeholder={temJogadores ? 'Buscar nome' : 'Seu nome'}
         autoFocus={!temJogadores}
+        idCampo="campo-nome"
+        rolagem
       />
-      {temJogadores && <p className="dica centro">Não está na lista? Digite seu nome e toque em cadastrar.</p>}
+      {temJogadores && (
+        <button className="btn suave largo btn-cadastrar" onClick={querCadastrar}>
+          + Não estou na lista · cadastrar
+        </button>
+      )}
       <a className="link-discreto" href="#/admin">
         Área do admin
       </a>

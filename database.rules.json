@@ -32,6 +32,9 @@
             "$i": { ".validate": "newData.isString()" }
           }
         },
+        "goleiros": {
+          "$t": { ".validate": "($t === 'A' || $t === 'B') && newData.isString()" }
+        },
         "placar": {
           "$t": { ".validate": "($t === 'A' || $t === 'B') && newData.isNumber()" }
         },

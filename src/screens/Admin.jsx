@@ -471,7 +471,17 @@ function EditarJogo({ db, data, jogo, salvar, avisar, voltar }) {
   }
 
   const colocar = (t, id) => salvar({ [`${base}/times/${t}`]: [...(t === 'A' ? A : B), id] })
-  const tirar = (t, id) => salvar({ [`${base}/times/${t}`]: (t === 'A' ? A : B).filter((x) => x !== id) })
+  const tirar = (t, id) =>
+    salvar({
+      [`${base}/times/${t}`]: (t === 'A' ? A : B).filter((x) => x !== id),
+      ...(jogo.goleiros?.[t] === id ? { [`${base}/goleiros/${t}`]: null } : {}),
+    })
+  // um goleiro por time: marcar outro troca; tocar de novo desmarca
+  const alternarGoleiro = (t, id) =>
+    salvar(
+      { [`${base}/goleiros/${t}`]: jogo.goleiros?.[t] === id ? null : id },
+      jogo.goleiros?.[t] === id ? `${nomeDe(db, id)} não é mais goleiro` : `🧤 ${nomeDe(db, id)} no gol do Time ${t}`,
+    )
 
   async function cadastrar(nome) {
     try {
@@ -535,6 +545,7 @@ function EditarJogo({ db, data, jogo, salvar, avisar, voltar }) {
 
       <section className="card">
         <h3>Times · só quem jogou</h3>
+        <p className="muted pequeno">Toque na 🧤 para marcar o goleiro de cada time.</p>
         <div className="times editavel">
           {[
             ['A', A],
@@ -543,11 +554,25 @@ function EditarJogo({ db, data, jogo, salvar, avisar, voltar }) {
             <div key={t}>
               <span className="rotulo">Time {t}</span>
               <div className="chips">
-                {lista.map((id) => (
-                  <button key={id} className="chip" onClick={() => tirar(t, id)} aria-label={`Tirar ${nomeDe(db, id)}`}>
-                    {nomeDe(db, id)} <span>✕</span>
-                  </button>
-                ))}
+                {lista.map((id) => {
+                  const gol = jogo.goleiros?.[t] === id
+                  return (
+                    <span key={id} className={gol ? 'chip duplo goleiro' : 'chip duplo'}>
+                      <button
+                        className="luva"
+                        aria-pressed={gol}
+                        aria-label={`${nomeDe(db, id)} é goleiro`}
+                        onClick={() => alternarGoleiro(t, id)}
+                      >
+                        🧤
+                      </button>
+                      <span>{nomeDe(db, id)}</span>
+                      <button className="tirar" onClick={() => tirar(t, id)} aria-label={`Tirar ${nomeDe(db, id)}`}>
+                        ✕
+                      </button>
+                    </span>
+                  )
+                })}
                 {lista.length === 0 && <span className="muted pequeno">ninguém</span>}
               </div>
             </div>
