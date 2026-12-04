@@ -1,7 +1,7 @@
 // Componentes pequenos reaproveitados pelas telas.
 import { useContext, useEffect, useRef, useState } from 'react'
 import { AdminIdContexto } from './contexto'
-import { copiar, iniciais, listaJogadores, matiz } from './data'
+import { brl, copiar, dataCurta, iniciais, listaJogadores, matiz } from './data'
 import { useVoltar } from './useVoltar'
 
 const normalizar = (s) =>
@@ -27,6 +27,41 @@ export function Avatar({ nome, id, pequeno }) {
     <span className={'avatar' + (pequeno ? ' pequeno' : '') + (admin ? ' admin' : '')} style={{ '--h': matiz(nome) }} aria-hidden>
       {iniciais(nome)}
     </span>
+  )
+}
+
+/** "R$ 30,00" com o "R$" menor (para valores em destaque). */
+export function Dinheiro({ valor }) {
+  const [moeda, ...resto] = brl(valor).split(/\s/)
+  return (
+    <>
+      <span className="moeda">{moeda}</span>
+      {resto.join(' ')}
+    </>
+  )
+}
+
+/** Placar estilo painel de LED sobre o gramado. Vira botão se receber onClick. */
+export function Placar({ data, jogo, onClick, rodape }) {
+  const A = jogo?.placar?.A
+  const B = jogo?.placar?.B
+  const tem = A != null && B != null
+  const Tag = onClick ? 'button' : 'div'
+  return (
+    <Tag className="placar-estadio" onClick={onClick}>
+      <div className="ph">
+        <span>{dataCurta(data)}</span>
+        {tem ? <span className="tag-final">Final</span> : <span className="tag">{brl(jogo?.valor)} / pessoa</span>}
+      </div>
+      <div className="score">
+        <span className="t">Time A</span>
+        <strong className={tem && A > B ? 'vence' : undefined}>{tem ? A : '–'}</strong>
+        <span className="x">×</span>
+        <strong className={tem && B > A ? 'vence' : undefined}>{tem ? B : '–'}</strong>
+        <span className="t">Time B</span>
+      </div>
+      {rodape && <span className="rodape-placar">{rodape}</span>}
+    </Tag>
   )
 }
 

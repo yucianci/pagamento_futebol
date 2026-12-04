@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { BotaoConfirmar, BotaoCopiar, Avatar, BuscaJogadores, Pergunta, Sheet, Status } from '../components'
+import { BotaoConfirmar, BotaoCopiar, Avatar, BuscaJogadores, Dinheiro, Pergunta, Placar, Sheet, Status } from '../components'
 import { atualizar, criarJogador } from '../firebase'
 import {
   aguardando,
@@ -44,12 +44,15 @@ export default function Pagar({ db, eu, diaFoco, avisar, verJogo }) {
 
   return (
     <div className={itens.length ? 'tela com-cta' : 'tela'}>
+      {ultimo && <Placar data={ultimo} jogo={db.jogos[ultimo]} onClick={verJogo} rodape="Ver times e pagamentos ›" />}
       {esperando.length > 0 && itens.length > 0 && <Aguardando itens={esperando} />}
       {itens.length > 0 ? (
         <>
           <section className="card saldo">
             <span className="rotulo">Você deve</span>
-            <strong className="grana">{brl(total)}</strong>
+            <strong className="grana">
+              <Dinheiro valor={total} />
+            </strong>
             <Checklist itens={itens} desmarcados={desmarcados} setDesmarcados={setDesmarcados} />
           </section>
 
@@ -80,16 +83,6 @@ export default function Pagar({ db, eu, diaFoco, avisar, verJogo }) {
           <span className="cresce">Pagar por outra pessoa</span>
           <span className="seta">›</span>
         </button>
-        {ultimo && (
-          <button className="atalho" onClick={verJogo}>
-            <span>⚽</span>
-            <span className="cresce">
-              Jogo de {dataCurta(ultimo)}
-              <ResumoPlacar jogo={db.jogos[ultimo]} />
-            </span>
-            <span className="seta">›</span>
-          </button>
-        )}
       </div>
 
       {itens.length > 0 && (
@@ -226,16 +219,6 @@ function ComoPagar({ config }) {
         {completo && <BotaoCopiar texto={config.chavePix} rotulo="Copiar chave" className="link" />}
       </div>
     </section>
-  )
-}
-
-function ResumoPlacar({ jogo }) {
-  if (jogo?.placar?.A == null) return null
-  return (
-    <small className="muted">
-      {' '}
-      · {jogo.placar.A} × {jogo.placar.B}
-    </small>
   )
 }
 

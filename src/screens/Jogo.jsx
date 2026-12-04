@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Avatar, Status, Vazio } from '../components'
+import { Avatar, Placar, Status, Vazio } from '../components'
 import { brl, dataCurta, datasDosJogos, ehGoleiro, nomeDe, participantes, statusNoJogo, temTimes, timeA, timeB } from '../data'
 
 /** Placar, times e quem já pagou de um dia. Só leitura. */
@@ -37,20 +37,12 @@ export default function Jogo({ db, eu, diaInicial }) {
         <Vazio icone="📅" titulo={`Sem jogo em ${dataCurta(dia)}`}>Escolha um dos dias acima.</Vazio>
       ) : (
         <>
-          <section className="card placar-card">
-            <span className="rotulo centro">
-              {dataCurta(dia)} · {brl(jogo.valor)} por pessoa
-            </span>
-            <div className="placar-grande">
-              <div>
-                <span>Time A</span>
-                <strong>{jogo.placar?.A ?? '–'}</strong>
-              </div>
-              <span className="x">×</span>
-              <div>
-                <span>Time B</span>
-                <strong>{jogo.placar?.B ?? '–'}</strong>
-              </div>
+          <Placar data={dia} jogo={jogo} rodape={jogo.placar?.A != null ? `${brl(jogo.valor)} por pessoa` : null} />
+
+          <section className="card times-card">
+            <div className="times-titulo">
+              <span>Time A</span>
+              <span>Time B</span>
             </div>
             {temTimes(jogo) ? (
               <div className="times">
