@@ -22,10 +22,10 @@ export default function Identificar({ db, onEu, avisar }) {
 
   return (
     <div className="boas-vindas identificar">
-      <div className="cabeca">
-        <div className="vazio-icone">👋</div>
+      <div className="cabeca hero-estadio">
+        <span className="hero-rotulo">⚽ Bem-vindo ao Society</span>
         <h1>Quem é você?</h1>
-        <p className="muted">
+        <p>
           {temJogadores ? 'Toque no seu nome.' : 'Digite seu nome para entrar.'} Só precisa fazer isso uma vez neste celular.
         </p>
       </div>

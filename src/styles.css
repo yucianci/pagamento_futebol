@@ -524,3 +524,26 @@ button.placar-estadio:active { filter: brightness(1.15); }
   .placar-estadio .t { font-size: 0.85rem; letter-spacing: 0.04em; }
   .placar-estadio strong { font-size: 3.2rem; min-width: 3.4rem; }
 }
+
+/* tela inicial no clima de estádio */
+.hero-estadio {
+  position: relative; overflow: hidden; margin-bottom: 0.25rem !important; padding: 1.1rem 1rem 1.2rem;
+  border-radius: var(--raio); border: 1px solid #1d4a2c;
+  background:
+    radial-gradient(90% 70% at 50% 0%, rgb(182 242 58 / 14%), transparent 70%),
+    linear-gradient(180deg, rgb(5 13 9 / 0%) 0%, rgb(5 13 9 / 75%) 100%),
+    repeating-linear-gradient(90deg, var(--gramado) 0 34px, var(--gramado-2) 34px 68px);
+}
+.hero-estadio::before {
+  content: ''; position: absolute; left: 50%; top: 100%; width: 150px; height: 150px; transform: translate(-50%, -50%);
+  border: 2px solid rgb(255 255 255 / 8%); border-radius: 50%; pointer-events: none;
+}
+.hero-estadio::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; border-top: 2px solid rgb(255 255 255 / 8%); pointer-events: none; }
+.hero-estadio > * { position: relative; }
+.hero-rotulo { font-family: var(--display); font-size: 0.95rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.hero-estadio h1 { font-size: 2.6rem; line-height: 1; color: #fff; text-shadow: 0 0 24px rgb(182 242 58 / 25%); }
+.hero-estadio p { color: #9bd3ad; font-size: 0.92rem; max-width: 30ch; }
+@media (max-height: 700px) {
+  .hero-estadio { padding: 0.8rem 1rem 0.9rem; }
+  .identificar .hero-estadio h1 { font-size: 2.1rem; }
+}

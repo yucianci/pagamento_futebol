@@ -56,14 +56,22 @@ export function ouvirBanco(cb, onErro) {
     // em erro de rede o EventSource reconecta sozinho e recebe tudo de novo
   }
 
-  // no celular, a conexão pode cair com o app em segundo plano: reabre ao voltar
+  // Em segundo plano por mais de 1 min, fecha a conexão (o plano gratuito tem limite de
+  // conexões simultâneas). Ao voltar, reabre e recebe tudo atualizado.
+  let timer = null
   function aoVoltar() {
-    if (document.visibilityState === 'visible' && fonte?.readyState === EventSource.CLOSED) abrir()
+    clearTimeout(timer)
+    if (document.visibilityState === 'hidden') {
+      timer = setTimeout(() => fonte?.close(), 60_000)
+    } else if (fonte?.readyState === EventSource.CLOSED) {
+      abrir()
+    }
   }
 
   abrir()
   document.addEventListener('visibilitychange', aoVoltar)
   return () => {
+    clearTimeout(timer)
     document.removeEventListener('visibilitychange', aoVoltar)
     fonte?.close()
   }
@@ -71,7 +79,42 @@ export function ouvirBanco(cb, onErro) {
 
 /* ---------------- Escrita ---------------- */
 
+/* Freio local contra cliques repetidos: mais de 6 ações em 1 minuto bloqueia o aparelho
+   por 5 minutos (o admin não tem limite). Não impede quem mexe por fora do site, mas
+   segura o "clica sem parar" e protege a cota gratuita do Firebase. */
+const CHAVE_LIMITE = 'futebol.limite'
+const LIMITE = { acoes: 6, janela: 60_000, bloqueio: 5 * 60_000 }
+
+function lerLimite() {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_LIMITE)) || {}
+  } catch {
+    return {}
+  }
+}
+
+/** Minutos que faltam do bloqueio (0 = liberado). */
+export function bloqueadoPor() {
+  const { ate = 0 } = lerLimite()
+  return sessao || ate <= Date.now() ? 0 : Math.ceil((ate - Date.now()) / 60_000)
+}
+
+function conferirLimite() {
+  if (sessao) return
+  const falta = bloqueadoPor()
+  if (falta) throw new Error(`muitas ações seguidas. Aguarde ${falta} min e tente de novo.`)
+  const agora = Date.now()
+  const t = (lerLimite().t || []).filter((x) => agora - x < LIMITE.janela)
+  t.push(agora)
+  if (t.length > LIMITE.acoes) {
+    localStorage.setItem(CHAVE_LIMITE, JSON.stringify({ ate: agora + LIMITE.bloqueio }))
+    throw new Error(`muitas ações seguidas. Aguarde ${LIMITE.bloqueio / 60_000} min e tente de novo.`)
+  }
+  localStorage.setItem(CHAVE_LIMITE, JSON.stringify({ t }))
+}
+
 async function requisicao(metodo, caminho, corpo) {
+  conferirLimite()
   const token = await tokenAtual()
   let r
   try {
