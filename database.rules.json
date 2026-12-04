@@ -1,7 +1,7 @@
 {
   "rules": {
     ".read": true,
-    ".write": "auth != null && auth.uid === 'COLE_AQUI_SEU_UID'",
+    ".write": "auth != null && auth.uid === '7rHDPISouVcC6ZegnrfMnBSPcGP2'",
 
     "config": {
       "chavePix": { ".validate": "newData.isString() && newData.val().length <= 100" },
@@ -40,7 +40,7 @@
             ".write": "!data.exists() && newData.exists() && data.parent().parent().child('valor').exists()",
             ".validate": "newData.hasChildren(['pagoPor', 'status', 'em']) && newData.parent().parent().parent().parent().child('jogadores').child($jogador).exists() && newData.parent().parent().parent().parent().child('jogadores').child(newData.child('pagoPor').val()).exists()",
             "pagoPor": { ".validate": "newData.isString()" },
-            "status": { ".validate": "newData.val() === 'pendente' || (newData.val() === 'pago' && auth != null && auth.uid === 'COLE_AQUI_SEU_UID')" },
+            "status": { ".validate": "newData.val() === 'pendente' || (newData.val() === 'pago' && auth != null && auth.uid === '7rHDPISouVcC6ZegnrfMnBSPcGP2')" },
             "em": { ".validate": "newData.isNumber()" },
             "$outro": { ".validate": false }
           }
