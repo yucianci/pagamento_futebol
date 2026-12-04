@@ -1,0 +1,188 @@
+// Regras de negócio puras (sem Firebase): datas, totais, virada de mês, links.
+
+const TZ = 'America/Sao_Paulo'
+
+/** Data de hoje em São Paulo no formato AAAA-MM-DD. */
+export function hoje() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date())
+}
+
+/** Mês corrente em São Paulo no formato AAAA-MM. */
+export function mesCorrente() {
+  return hoje().slice(0, 7)
+}
+
+const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+
+/** '2026-12-04' -> '04/12 (sex)' */
+export function formatarData(iso) {
+  if (!iso) return ''
+  const [a, m, d] = iso.split('-').map(Number)
+  const dia = DIAS[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]
+  return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')} (${dia})`
+}
+
+/** '2026-11' -> 'novembro/2026' */
+export function formatarMes(aaaamm) {
+  const [a, m] = aaaamm.split('-').map(Number)
+  const nome = new Date(Date.UTC(a, m - 1, 1)).toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' })
+  return `${nome}/${a}`
+}
+
+const fmtBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+export const brl = (v) => fmtBRL.format(Number(v) || 0)
+
+/** 12.5 -> '12,50' (para campos de valor) */
+export const valorParaCampo = (v) => (v == null || v === '' ? '' : Number(v).toFixed(2).replace('.', ','))
+
+export const ICONES = { pago: '✅', pendente: '🟡', devendo: '🔴' }
+
+/** Link que o admin manda no grupo. */
+export function linkDoDia(data) {
+  return `${location.origin}${location.pathname}#/dia/${data}`
+}
+
+export function mensagemWhatsApp(data, valor) {
+  return `⚽ Futebol ${formatarData(data).slice(0, 5)} — ${brl(valor)} por pessoa. Paga e registra aqui: ${linkDoDia(data)}`
+}
+
+export function nomeDe(db, id) {
+  return db.jogadores?.[id]?.nome || '(removido)'
+}
+
+/** Jogadores ordenados por nome: [{ id, nome }] */
+export function listaJogadores(db) {
+  return Object.entries(db.jogadores || {})
+    .map(([id, j]) => ({ id, nome: j.nome }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+
+/** Datas dos jogos, da mais recente para a mais antiga. */
+export function datasDosJogos(db) {
+  return Object.keys(db.jogos || {}).sort().reverse()
+}
+
+export const timeA = (jogo) => Object.values(jogo?.times?.A || {})
+export const timeB = (jogo) => Object.values(jogo?.times?.B || {})
+export const emTime = (jogo, id) => timeA(jogo).includes(id) || timeB(jogo).includes(id)
+export const temTimes = (jogo) => timeA(jogo).length + timeB(jogo).length > 0
+
+/** 'pago' | 'pendente' | 'devendo' (jogou e não registrou) | null (não participou) */
+export function statusNoJogo(jogo, id) {
+  const p = jogo?.pagamentos?.[id]
+  if (p) return p.status
+  return emTime(jogo, id) ? 'devendo' : null
+}
+
+/** Participantes = quem está num time + quem registrou pagamento. */
+export function participantes(jogo) {
+  return [...new Set([...timeA(jogo), ...timeB(jogo), ...Object.keys(jogo?.pagamentos || {})])]
+}
+
+export function resumoJogo(jogo) {
+  const valor = Number(jogo?.valor) || 0
+  const pessoas = participantes(jogo)
+  const pagos = pessoas.filter((id) => jogo.pagamentos?.[id]?.status === 'pago').length
+  return {
+    pessoas: pessoas.length,
+    pagos,
+    esperado: valor * pessoas.length,
+    recebido: valor * pagos,
+    pendente: valor * (pessoas.length - pagos),
+  }
+}
+
+export const chaveDivida = (jogadorId, data) => `${jogadorId}_${data}`
+
+/** Dívidas: [{ chave, jogador, data, valor, status, pagoPor }] ordenadas por data. */
+export function listaDividas(db, jogadorId) {
+  return Object.entries(db.devedores || {})
+    .map(([chave, d]) => ({ chave, ...d }))
+    .filter((d) => !jogadorId || d.jogador === jogadorId)
+    .sort((a, b) => a.data.localeCompare(b.data))
+}
+
+/**
+ * Virada de mês: monta um único update atômico que
+ *  1. move para `devedores` os pagamentos pendentes e quem jogou sem pagar,
+ *  2. apaga os jogos dos meses anteriores,
+ *  3. atualiza `mesAtual`.
+ * Retorna null se não há nada a fazer.
+ */
+export function calcularViradaDeMes(db, mes = mesCorrente()) {
+  if (db.mesAtual === mes) return null
+  const caminhos = { mesAtual: mes }
+  let qtd = 0
+  let total = 0
+
+  for (const [data, jogo] of Object.entries(db.jogos || {})) {
+    if (data.slice(0, 7) >= mes) continue // jogo do mês atual (ou futuro): fica
+    const valor = Number(jogo.valor) || 0
+    for (const id of participantes(jogo)) {
+      if (jogo.pagamentos?.[id]?.status === 'pago') continue
+      caminhos[`devedores/${chaveDivida(id, data)}`] = { jogador: id, data, valor, status: 'devendo' }
+      qtd++
+      total += valor
+    }
+    caminhos[`jogos/${data}`] = null
+  }
+  return { caminhos, qtd, total }
+}
+
+/**
+ * Mescla um jogador duplicado (deId) em outro (paraId): transfere pagamentos,
+ * times e dívidas, e apaga o duplicado. Retorna o update atômico.
+ */
+export function calcularMesclagem(db, deId, paraId) {
+  const c = {}
+  for (const [data, jogo] of Object.entries(db.jogos || {})) {
+    const base = `jogos/${data}`
+    for (const t of ['A', 'B']) {
+      const lista = Object.values(jogo.times?.[t] || {})
+      if (lista.includes(deId)) {
+        c[`${base}/times/${t}`] = [...new Set(lista.map((x) => (x === deId ? paraId : x)))]
+      }
+    }
+    for (const [jid, p] of Object.entries(jogo.pagamentos || {})) {
+      const novo = p.pagoPor === deId ? { ...p, pagoPor: paraId } : p
+      if (jid === deId) {
+        c[`${base}/pagamentos/${deId}`] = null
+        const existente = jogo.pagamentos[paraId]
+        // mantém o "melhor" registro: pago ganha de pendente
+        if (!existente || (existente.status !== 'pago' && novo.status === 'pago')) {
+          c[`${base}/pagamentos/${paraId}`] = novo
+        }
+      } else if (novo !== p) {
+        c[`${base}/pagamentos/${jid}`] = novo
+      }
+    }
+  }
+  for (const [chave, d] of Object.entries(db.devedores || {})) {
+    const novo = { ...d }
+    if (novo.pagoPor === deId) novo.pagoPor = paraId
+    if (d.jogador === deId) {
+      novo.jogador = paraId
+      c[`devedores/${chave}`] = null
+      c[`devedores/${chaveDivida(paraId, d.data)}`] = novo
+    } else if (novo.pagoPor !== d.pagoPor) {
+      c[`devedores/${chave}`] = novo
+    }
+  }
+  if (db.config?.adminJogadorId === deId) c['config/adminJogadorId'] = paraId
+  c[`jogadores/${deId}`] = null
+  return c
+}
+
+/** Copia texto para a área de transferência (com fallback para navegadores antigos). */
+export async function copiar(texto) {
+  try {
+    await navigator.clipboard.writeText(texto)
+  } catch {
+    const t = document.createElement('textarea')
+    t.value = texto
+    document.body.appendChild(t)
+    t.select()
+    document.execCommand('copy')
+    t.remove()
+  }
+}
